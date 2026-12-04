@@ -46,8 +46,8 @@ import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeIntFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
 import org.litt.geff.props.Maybe;
 
@@ -265,7 +265,7 @@ public class TmGeffWriter
 		// would consist of only missing values.
 		if ( hasTracks )
 		{
-			final ToMaybeIntFunction< Spot > trackIdAccessor = spot -> trackId( spot, trackModel );
+			final ToNullableIntFunction< Spot > trackIdAccessor = spot -> trackId( spot, trackModel );
 			writer.add( TRACK_ID, trackIdAccessor );
 		}
 
@@ -280,12 +280,12 @@ public class TmGeffWriter
 			final boolean isInt = fm.getSpotFeatureIsInt().getOrDefault( feature, Boolean.FALSE ).booleanValue();
 			if ( isInt )
 			{
-				final ToMaybeIntFunction< Spot > accessor = spot -> featureAsInt( spot, feature );
+				final ToNullableIntFunction< Spot > accessor = spot -> featureAsInt( spot, feature );
 				writer.add( feature, accessor );
 			}
 			else
 			{
-				final ToMaybeDoubleFunction< Spot > accessor = spot -> featureAsDouble( spot, feature );
+				final ToNullableDoubleFunction< Spot > accessor = spot -> featureAsDouble( spot, feature );
 				writer.add( feature, accessor );
 			}
 		}
@@ -384,12 +384,12 @@ public class TmGeffWriter
 			final boolean isInt = fm.getEdgeFeatureIsInt().getOrDefault( feature, Boolean.FALSE ).booleanValue();
 			if ( isInt )
 			{
-				final ToMaybeIntFunction< DefaultWeightedEdge > accessor = edge -> edgeFeatureAsInt( edge, feature, fm );
+				final ToNullableIntFunction< DefaultWeightedEdge > accessor = edge -> edgeFeatureAsInt( edge, feature, fm );
 				edgeWriter.add( feature, accessor );
 			}
 			else
 			{
-				final ToMaybeDoubleFunction< DefaultWeightedEdge > accessor = edge -> edgeFeatureAsDouble( edge, feature, fm );
+				final ToNullableDoubleFunction< DefaultWeightedEdge > accessor = edge -> edgeFeatureAsDouble( edge, feature, fm );
 				edgeWriter.add( feature, accessor );
 			}
 		}
@@ -458,15 +458,15 @@ public class TmGeffWriter
 
 		// Core properties: time (track start) and position (track
 		// location), with the GEFF conventional names.
-		final ToIntFunction< Integer > tAccessor = id -> ( int ) fm.getTrackFeature( id, TRACK_START ).doubleValue();
+		final ToNullableIntFunction< Integer > tAccessor = id -> ( int ) fm.getTrackFeature( id, TRACK_START ).doubleValue();
 		trackWriter.add( "t", tAccessor );
-		final ToDoubleFunction< Integer > xAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.X_LOCATION ).doubleValue();
+		final ToNullableDoubleFunction< Integer > xAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.X_LOCATION ).doubleValue();
 		trackWriter.add( "x", xAccessor );
-		final ToDoubleFunction< Integer > yAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Y_LOCATION ).doubleValue();
+		final ToNullableDoubleFunction< Integer > yAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Y_LOCATION ).doubleValue();
 		trackWriter.add( "y", yAccessor );
 		if ( !is2D )
 		{
-			final ToDoubleFunction< Integer > zAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Z_LOCATION ).doubleValue();
+			final ToNullableDoubleFunction< Integer > zAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Z_LOCATION ).doubleValue();
 			trackWriter.add( "z", zAccessor );
 		}
 
@@ -474,15 +474,15 @@ public class TmGeffWriter
 		// TmGeffWriter. Possibly missing.
 		if ( hasTrackRadius )
 		{
-			final ToMaybeDoubleFunction< Integer > radiusAccessor = id -> {
+			final ToNullableDoubleFunction< Integer > radiusAccessor = id -> {
 				final Double r = fm.getTrackFeature( id, TRACK_MAX_DISTANCE_TRAVELED );
-				return ( r == null ) ? new Maybe.MaybeDouble() : new Maybe.MaybeDouble( r.doubleValue() / 2 );
+				return ( r == null ) ? null : Double.valueOf( r.doubleValue() / 2 );
 			};
 			trackWriter.add( RADIUS_PROP_NAME, radiusAccessor );
 		}
 
 		// Visibility and name.
-		final ToIntFunction< Integer > visibilityAccessor = id -> trackModel.isVisible( id ) ? 1 : 0;
+		final ToNullableIntFunction< Integer > visibilityAccessor = id -> trackModel.isVisible( id ) ? 1 : 0;
 		trackWriter.add( VISIBILITY, visibilityAccessor );
 		final ToMaybeStringFunction< Integer > trackNameAccessor = id -> {
 			final String n = trackModel.name( id );
@@ -497,12 +497,12 @@ public class TmGeffWriter
 			final boolean isInt = fm.getTrackFeatureIsInt().getOrDefault( feature, Boolean.FALSE ).booleanValue();
 			if ( isInt )
 			{
-				final ToMaybeIntFunction< Integer > accessor = id -> trackFeatureAsInt( id, feature, fm );
+				final ToNullableIntFunction< Integer > accessor = id -> trackFeatureAsInt( id, feature, fm );
 				trackWriter.add( feature, accessor );
 			}
 			else
 			{
-				final ToMaybeDoubleFunction< Integer > accessor = id -> trackFeatureAsDouble( id, feature, fm );
+				final ToNullableDoubleFunction< Integer > accessor = id -> trackFeatureAsDouble( id, feature, fm );
 				trackWriter.add( feature, accessor );
 			}
 		}
@@ -688,7 +688,7 @@ public class TmGeffWriter
 		nodePropsMetadata.put( RADIUS_PROP_NAME, new PropMetadata( RADIUS_PROP_NAME, "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( RADIUS ), "The radius of the spot" ) );
 		nodePropsMetadata.put( TRACKMATE_SPOT_ID_PROP, new PropMetadata( TRACKMATE_SPOT_ID_PROP, "uint32", false, null, "TrackMate ID", "The TrackMate internal ID of spots" ) );
 		if ( hasNames )
-			nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "uint8", true, null, "Spot name", "The name of the spot" ) );
+			nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "str", false, null, "Spot name", "The name of the spot" ) );
 
 		// Track ID, mapped to the GEFF 'lineage' track node prop. Only when
 		// the model has tracks (the property would consist of only missing
@@ -813,7 +813,7 @@ public class TmGeffWriter
 		if ( hasTrackRadius )
 			nodePropsMetadata.put( RADIUS_PROP_NAME, new PropMetadata( RADIUS_PROP_NAME, "float64", false, spaceUnits, "Radius", "The radius of excursion of the track" ) );
 		nodePropsMetadata.put( VISIBILITY, new PropMetadata( VISIBILITY, "uint32", false, null, Spot.FEATURE_NAMES.get( VISIBILITY ), "Whether the track is visible in the display" ) );
-		nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "uint8", true, null, "Track name", "The name of the track" ) );
+		nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "str", false, null, "Track name", "The name of the track" ) );
 
 		for ( final String feature : trackFeatureKeys )
 		{
@@ -860,10 +860,10 @@ public class TmGeffWriter
 		return Double.isFinite( value ) ? Double.valueOf( value ) : null;
 	}
 
-	private static Maybe.MaybeDouble radius( final Spot spot )
+	private static Double radius( final Spot spot )
 	{
 		final Double r = spot.getFeature( RADIUS );
-		return ( r == null ) ? new Maybe.MaybeDouble() : new Maybe.MaybeDouble( r.doubleValue() );
+		return ( r == null ) ? null : Double.valueOf( r.doubleValue() );
 	}
 
 	private static Maybe.MaybeString name( final Spot spot )
@@ -872,57 +872,57 @@ public class TmGeffWriter
 	}
 
 	/**
-	 * Returns the track ID of the specified spot, or an empty {@link Maybe} if
-	 * the spot is not part of a track.
+	 * Returns the track ID of the specified spot, or {@code null} if the spot
+	 * is not part of a track.
 	 */
-	private static Maybe.MaybeInt trackId( final Spot spot, final TrackModel trackModel )
+	private static Integer trackId( final Spot spot, final TrackModel trackModel )
 	{
 		final Integer trackID = trackModel.trackIDOf( spot );
-		return ( trackID == null ) ? new Maybe.MaybeInt() : new Maybe.MaybeInt( trackID.intValue() );
+		return ( trackID == null ) ? null : Integer.valueOf( trackID.intValue() );
 	}
 
-	private static Maybe.MaybeInt featureAsInt( final Spot spot, final String feature )
+	private static Integer featureAsInt( final Spot spot, final String feature )
 	{
 		final Double v = spot.getFeature( feature );
-		return ( v == null ) ? new Maybe.MaybeInt() : new Maybe.MaybeInt( v.intValue() );
+		return ( v == null ) ? null : Integer.valueOf( v.intValue() );
 	}
 
-	private static Maybe.MaybeDouble featureAsDouble( final Spot spot, final String feature )
+	private static Double featureAsDouble( final Spot spot, final String feature )
 	{
 		final Double v = spot.getFeature( feature );
-		return ( v == null ) ? new Maybe.MaybeDouble() : new Maybe.MaybeDouble( v.doubleValue() );
+		return ( v == null ) ? null : Double.valueOf( v.doubleValue() );
 	}
 
-	private static Maybe.MaybeInt edgeFeatureAsInt( final DefaultWeightedEdge edge, final String feature, final FeatureModel fm )
+	private static Integer edgeFeatureAsInt( final DefaultWeightedEdge edge, final String feature, final FeatureModel fm )
 	{
 		final Double v = fm.getEdgeFeature( edge, feature );
-		return ( v == null ) ? new Maybe.MaybeInt() : new Maybe.MaybeInt( v.intValue() );
+		return ( v == null ) ? null : Integer.valueOf( v.intValue() );
 	}
 
-	private static Maybe.MaybeDouble edgeFeatureAsDouble( final DefaultWeightedEdge edge, final String feature, final FeatureModel fm )
+	private static Double edgeFeatureAsDouble( final DefaultWeightedEdge edge, final String feature, final FeatureModel fm )
 	{
 		final Double v = fm.getEdgeFeature( edge, feature );
-		return ( v == null ) ? new Maybe.MaybeDouble() : new Maybe.MaybeDouble( v.doubleValue() );
+		return ( v == null ) ? null : Double.valueOf( v.doubleValue() );
 	}
 
-	private static Maybe.MaybeInt trackFeatureAsInt( final Integer trackID, final String feature, final FeatureModel fm )
+	private static Integer trackFeatureAsInt( final Integer trackID, final String feature, final FeatureModel fm )
 	{
 		final Double v = fm.getTrackFeature( trackID, feature );
-		return ( v == null ) ? new Maybe.MaybeInt() : new Maybe.MaybeInt( v.intValue() );
+		return ( v == null ) ? null : Integer.valueOf( v.intValue() );
 	}
 
-	private static Maybe.MaybeDouble trackFeatureAsDouble( final Integer trackID, final String feature, final FeatureModel fm )
+	private static Double trackFeatureAsDouble( final Integer trackID, final String feature, final FeatureModel fm )
 	{
 		final Double v = fm.getTrackFeature( trackID, feature );
-		return ( v == null ) ? new Maybe.MaybeDouble() : new Maybe.MaybeDouble( v.doubleValue() );
+		return ( v == null ) ? null : Double.valueOf( v.doubleValue() );
 	}
 
 	/**
 	 * Returns the polygon vertices of the specified spot, relative to the spot
-	 * center and interleaved as XY pairs, as mandated by the GEFF spec. Empty
-	 * if the spot is not a {@link SpotRoi}.
+	 * center and interleaved as XY pairs, as mandated by the GEFF spec. Returns
+	 * {@code null} if the spot is not a {@link SpotRoi}.
 	 */
-	private static Maybe.MaybeDoubleArray polygon( final Spot spot )
+	private static double[] polygon( final Spot spot )
 	{
 		if ( spot instanceof SpotRoi )
 		{
@@ -933,9 +933,9 @@ public class TmGeffWriter
 				p[ 2 * i ] = roi.xr( i );
 				p[ 2 * i + 1 ] = roi.yr( i );
 			}
-			return new Maybe.MaybeDoubleArray( p );
+			return p;
 		}
-		return new Maybe.MaybeDoubleArray();
+		return null;
 	}
 
 	/**
@@ -979,19 +979,20 @@ public class TmGeffWriter
 
 	/**
 	 * Returns the interleaved XYZ coordinates of the mesh vertices of the
-	 * specified spot, relative to the spot center. Empty if the spot is not a
-	 * {@link SpotMesh}.
+	 * specified spot, relative to the spot center. Returns {@code null} if the
+	 * spot is not a {@link SpotMesh}.
 	 */
-	private static Maybe.MaybeFloatArray meshVertices( final Spot spot )
+	private static float[] meshVertices( final Spot spot )
 	{
 		if ( spot instanceof SpotMesh )
-			return new Maybe.MaybeFloatArray( toArray( ( ( SpotMesh ) spot ).getMesh().vertices().verts() ) );
-		return new Maybe.MaybeFloatArray();
+			return toArray( ( ( SpotMesh ) spot ).getMesh().vertices().verts() );
+		return null;
 	}
 
 	/**
 	 * Returns the interleaved XYZ coordinates of the mesh vertex normals of
-	 * the specified spot. Empty if the spot is not a {@link SpotMesh}.
+	 * the specified spot. Returns {@code null} if the spot is not a
+	 * {@link SpotMesh}.
 	 * <p>
 	 * Non-finite values are sanitized to {@code (0,0,0)}. imglib2-mesh's
 	 * {@code Meshes.calculateNormals} divides by the magnitude of the
@@ -1000,7 +1001,7 @@ public class TmGeffWriter
 	 * geometric situation, with mean curvature zero). The GEFF mesh
 	 * specification requires finite values.
 	 */
-	private static Maybe.MaybeFloatArray meshNormals( final Spot spot )
+	private static float[] meshNormals( final Spot spot )
 	{
 		if ( spot instanceof SpotMesh )
 		{
@@ -1008,20 +1009,20 @@ public class TmGeffWriter
 			for ( int i = 0; i < n.length; i++ )
 				if ( !Float.isFinite( n[ i ] ) )
 					n[ i ] = 0f;
-			return new Maybe.MaybeFloatArray( n );
+			return n;
 		}
-		return new Maybe.MaybeFloatArray();
+		return null;
 	}
 
 	/**
 	 * Returns the flattened indices of the mesh triangles of the specified
-	 * spot. Empty if the spot is not a {@link SpotMesh}.
+	 * spot. Returns {@code null} if the spot is not a {@link SpotMesh}.
 	 */
-	private static Maybe.MaybeLongArray meshTriangles( final Spot spot )
+	private static long[] meshTriangles( final Spot spot )
 	{
 		if ( spot instanceof SpotMesh )
-			return new Maybe.MaybeLongArray( toLongArray( ( ( SpotMesh ) spot ).getMesh().triangles().indices() ) );
-		return new Maybe.MaybeLongArray();
+			return toLongArray( ( ( SpotMesh ) spot ).getMesh().triangles().indices() );
+		return null;
 	}
 
 	private static long[] toLongArray( final IntBuffer b )

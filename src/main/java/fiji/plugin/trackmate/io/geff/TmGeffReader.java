@@ -54,6 +54,7 @@ import org.litt.geff.bind.Construction.FromProperty;
 import org.litt.geff.bind.Construction.NodeConstructor;
 import org.litt.geff.bind.ElementCreator;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -483,7 +484,7 @@ public class TmGeffReader implements TrackMateFileReader
 		final SpotCollection spots = model.getSpots();
 		try (final N5Reader n5 = IoUtils.openZarrReader( geffPath ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 
 			/*
 			 * Map the properties of the file to the TrackMate-canonical names
@@ -634,7 +635,7 @@ public class TmGeffReader implements TrackMateFileReader
 			if ( !n5.datasetExists( "edges/ids" ) )
 				return;
 
-			final GeffProperties edgeProps = IoUtils.loadProperties( n5, ElementType.EDGE );
+			final GeffProperties edgeProps = PropertyReader.loadProperties( n5, ElementType.EDGE );
 
 			// Build the edges with the annotation framework.
 			final EdgeBuilder builder = new EdgeBuilder( spotIdMap, graph );
@@ -754,7 +755,7 @@ public class TmGeffReader implements TrackMateFileReader
 		final FeatureModel fm = model.getFeatureModel();
 		try (final N5Reader n5 = IoUtils.openZarrReader( trackGeffPath.toString() ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 
 			/*
 			 * The tracks sub-file is normally written by TrackMate, but be

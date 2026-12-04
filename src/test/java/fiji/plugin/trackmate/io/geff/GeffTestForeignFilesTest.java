@@ -24,6 +24,7 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyWriter;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes;
 import org.litt.geff.props.GeffProperties;
@@ -85,10 +86,10 @@ public class GeffTestForeignFilesTest extends GeffTestBase
 		final long[] counter = { 0 };
 		final GeffProperties props = new GeffPropertyWriter<>( SPOTS, ElementType.NODE )
 				.id( ( ToLongFunction< ForeignSpot > ) o -> counter[ 0 ]++, "<u8" )
-				.add( "POSITION_X", ( ToDoubleFunction< ForeignSpot > ) ForeignSpot::positionX )
-				.add( "POSITION_Y", ( ToDoubleFunction< ForeignSpot > ) ForeignSpot::positionY )
-				.add( "POSITION_Z", ( ToDoubleFunction< ForeignSpot > ) ForeignSpot::positionZ )
-				.add( "time", ( ToIntFunction< ForeignSpot > ) ForeignSpot::time )
+				.add( "POSITION_X", ( FunctionTypes.ToNullableDoubleFunction< ForeignSpot > ) ForeignSpot::positionX )
+				.add( "POSITION_Y", ( FunctionTypes.ToNullableDoubleFunction< ForeignSpot > ) ForeignSpot::positionY )
+				.add( "POSITION_Z", ( FunctionTypes.ToNullableDoubleFunction< ForeignSpot > ) ForeignSpot::positionZ )
+				.add( "time", ( FunctionTypes.ToNullableIntFunction< ForeignSpot > ) ForeignSpot::time )
 				.createGeffProperties();
 
 		final GeffProperties edgeProps = ( edges.isEmpty() )
@@ -99,12 +100,12 @@ public class GeffTestForeignFilesTest extends GeffTestBase
 
 		try (final N5Writer n5 = IoUtils.createZarrWriter( zarrPath ))
 		{
-			IoUtils.writeProperties( n5, props, null, 0, null );
+			PropertyWriter.writeProperties( n5, props, null, 0, null );
 			if ( edgeProps != null )
-				IoUtils.writeProperties( n5, edgeProps, null, 0, null );
+				PropertyWriter.writeProperties( n5, edgeProps, null, 0, null );
 
 			final GeffMetadata metadata = new GeffMetadata( "1.3", true );
-			// IoUtils.writeProperties() writes only the datasets. The
+			// PropertyWriter.writeProperties() writes only the datasets. The
 			// enumeration of properties for the reader lives in the
 			// node_props_metadata attribute of the metadata, that we must
 			// populate explicitly.

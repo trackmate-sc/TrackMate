@@ -30,6 +30,7 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -210,7 +211,7 @@ final class GeffWriterDemos
 
 		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			System.out.println( props );
 			System.out.println( props.numElements() + " elements." );
 

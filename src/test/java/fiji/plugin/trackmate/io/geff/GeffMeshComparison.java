@@ -15,6 +15,7 @@ import java.util.zip.ZipFile;
 
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -150,7 +151,7 @@ public class GeffMeshComparison extends GeffTestBase
 		try (final PrintWriter w = new PrintWriter( outPath, "UTF-8" );
 				final N5Reader n5 = IoUtils.openZarrReader( geffPath ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			final long nNodes = props.numElements();
 			w.println( "# nodes: " + nNodes );
 

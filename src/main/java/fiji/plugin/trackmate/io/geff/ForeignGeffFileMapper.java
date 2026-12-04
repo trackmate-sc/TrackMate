@@ -232,7 +232,7 @@ public final class ForeignGeffFileMapper
 	public static GeffProperty< ? > constantIntProperty( final String identifier, final int value, final long numElements )
 	{
 		final List< Object > dummies = Collections.nCopies( ( int ) numElements, null );
-		final java.util.function.ToIntFunction< Object > accessor = o -> value;
+		final FunctionTypes.ToNullableIntFunction< Object > accessor = o -> value;
 		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
 				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
 				.add( identifier, accessor )
@@ -247,7 +247,7 @@ public final class ForeignGeffFileMapper
 	public static GeffProperty< ? > constantRadiusProperty( final long numElements )
 	{
 		final List< Object > dummies = Collections.nCopies( ( int ) numElements, null );
-		final FunctionTypes.ToMaybeDoubleFunction< Object > accessor = o -> new Maybe.MaybeDouble( DEFAULT_SPOT_RADIUS );
+		final FunctionTypes.ToNullableDoubleFunction< Object > accessor = o -> Double.valueOf( DEFAULT_SPOT_RADIUS );
 		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
 				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
 				.add( RADIUS_PROP_NAME, accessor )
@@ -261,7 +261,7 @@ public final class ForeignGeffFileMapper
 	public static GeffProperty< ? > missingIntProperty( final String identifier, final long numElements )
 	{
 		final List< Object > dummies = Collections.nCopies( ( int ) numElements, null );
-		final FunctionTypes.ToMaybeIntFunction< Object > accessor = o -> new Maybe.MaybeInt();
+		final FunctionTypes.ToNullableIntFunction< Object > accessor = o -> null;
 		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
 				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
 				.add( identifier, accessor )
