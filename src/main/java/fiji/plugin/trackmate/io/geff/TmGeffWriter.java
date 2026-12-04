@@ -542,10 +542,30 @@ public class TmGeffWriter
 		if ( settings.imageFileName != null && !settings.imageFileName.isEmpty() )
 			imagePathStr = imagePathStr + "." + settings.imageFileName.substring( settings.imageFileName.lastIndexOf( '.' ) + 1 );
 
-		// Make it relative to the save path
+		// Only session saves reference the image; the last-used-settings
+		// file has no model. (Also avoids relativizing across drives.)
+		if ( spotWriter == null )
+			return;
+
 		final Path imagePath = Paths.get( imagePathStr ).toAbsolutePath().normalize();
 		final Path savePath = Paths.get( geffPath ).toAbsolutePath().normalize();
-		metadata.setRelatedObjects( new RelatedObjects().image( savePath.getParent().relativize( imagePath ).toString() ) );
+		final String imageRelatedPath = imagePathFor( savePath.getParent(), imagePath );
+		metadata.setRelatedObjects( new RelatedObjects().image( imageRelatedPath ) );
+	}
+
+	/**
+	 * The path for an 'image' related object: relative to the GEFF
+	 * directory when both share a root, absolute otherwise (Windows
+	 * throws across roots); separators always '/'.
+	 */
+	static String imagePathFor( final Path saveDir, final Path imagePath )
+	{
+		final String path;
+		if ( saveDir != null && saveDir.getRoot() != null && saveDir.getRoot().equals( imagePath.getRoot() ) )
+			path = saveDir.relativize( imagePath ).toString();
+		else
+			path = imagePath.toString();
+		return path.replace( '\\', '/' );
 	}
 
 	public void appendLog( final String log )
