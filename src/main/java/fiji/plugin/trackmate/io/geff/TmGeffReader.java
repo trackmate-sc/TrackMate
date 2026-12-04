@@ -218,7 +218,7 @@ public class TmGeffReader implements TrackMateFileReader
 		final List< String > imagePaths = relatedObjects.getImagePaths();
 		for ( final String imagePath : imagePaths )
 		{
-			final File imageFile = new File( new File( geffPath ).getParent(), imagePath );
+			final File imageFile = Paths.get( geffPath ).getParent().resolve( imagePath ).toFile();
 			if ( !imageFile.exists() || !imageFile.canRead() )
 				continue;
 
