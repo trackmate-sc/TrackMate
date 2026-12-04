@@ -28,8 +28,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.ToDoubleFunction;
-import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
 
 import org.janelia.saalfeldlab.n5.Compression;
@@ -46,9 +44,9 @@ import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
 import org.litt.geff.props.Maybe;
 
 import com.google.gson.JsonElement;
