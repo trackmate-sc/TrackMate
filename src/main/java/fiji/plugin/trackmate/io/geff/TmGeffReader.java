@@ -578,6 +578,8 @@ public class TmGeffReader implements TrackMateFileReader
 					final GeffProperty< ? > prop = entry.getValue();
 					if ( prop.isVarlength() )
 						continue; // We do not know how to interpret it as a feature.
+					if ( prop.isMissing() )
+						continue; // Leave the feature unset, as in the XML format.
 					final DoubleSupplier value = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) );
 					spot.putFeature( key, Double.valueOf( value.getAsDouble() ) );
 				}
@@ -685,6 +687,8 @@ public class TmGeffReader implements TrackMateFileReader
 					final GeffProperty< ? > prop = entry.getValue();
 					if ( prop.isVarlength() )
 						continue; // We do not know how to interpret it as a feature.
+					if ( prop.isMissing() )
+						continue; // Leave the feature unset, as in the XML format.
 					final DoubleSupplier value = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) );
 					fm.putEdgeFeature( edge, key, Double.valueOf( value.getAsDouble() ) );
 				}
@@ -814,15 +818,16 @@ public class TmGeffReader implements TrackMateFileReader
 					final GeffProperty< ? > prop = entry.getValue();
 					if ( prop.isVarlength() )
 						continue; // We do not know how to interpret it as a feature.
+					if ( prop.isMissing() )
+						continue; // Leave the feature unset, as in the XML format.
 
 					if ( key.equals( RADIUS_PROP_NAME ) )
 					{
 						// The excursion radius was serialized as the sphere
 						// radius of the track node. Restore the TrackMate
-						// feature as twice it, and only when it is present.
-						final Maybe.MaybeDouble r = Suppliers.asMaybeDoubleSupplier( prop ).get();
-						if ( r.isPresent() )
-							fm.putTrackFeature( trackID, TRACK_MAX_DISTANCE_TRAVELED, Double.valueOf( 2. * r.get() ) );
+						// feature as twice it.
+						final double r = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) ).getAsDouble();
+						fm.putTrackFeature( trackID, TRACK_MAX_DISTANCE_TRAVELED, Double.valueOf( 2. * r ) );
 						continue;
 					}
 
