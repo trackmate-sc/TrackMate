@@ -1,6 +1,9 @@
 package fiji.plugin.trackmate.io.geff;
 
+import static fiji.plugin.trackmate.io.geff.TmGeffWriter.MESH_F_PROP;
+import static fiji.plugin.trackmate.io.geff.TmGeffWriter.MESH_V_PROP;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.NAME_PROP;
+import static fiji.plugin.trackmate.io.geff.TmGeffWriter.POLYGON_PROP;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.RADIUS_PROP_NAME;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.TRACKMATE_SPOT_ID_PROP;
 
@@ -199,6 +202,20 @@ public final class ForeignGeffFileMapper
 		// Synthesized as absent: the spots will keep their default name.
 		if ( !props.properties().containsKey( NAME_PROP ) )
 			props.put( missingStringProperty( NAME_PROP, props.numElements() ) );
+
+		// --- Shapes. ---
+		// Synthesized as absent: in 3D, the shape builder binds all shape
+		// properties and dispatches per spot. 2D files only have polygons,
+		// bound by the ROI builder only when present.
+		if ( !is2D )
+		{
+			if ( !props.properties().containsKey( POLYGON_PROP ) )
+				props.put( missingDoubleArrayProperty( POLYGON_PROP, props.numElements() ) );
+			if ( !props.properties().containsKey( MESH_V_PROP ) )
+				props.put( missingFloatArrayProperty( MESH_V_PROP, props.numElements() ) );
+			if ( !props.properties().containsKey( MESH_F_PROP ) )
+				props.put( missingLongArrayProperty( MESH_F_PROP, props.numElements() ) );
+		}
 	}
 
 	/**
@@ -279,6 +296,51 @@ public final class ForeignGeffFileMapper
 		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
 				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
 				.add( identifier, accessor )
+				.createGeffProperties()
+				.property( identifier );
+	}
+
+	/**
+	 * Synthesize an optional 2D var-length property with all values missing,
+	 * e.g. for the polygon shape of spots without one.
+	 */
+	public static GeffProperty< ? > missingDoubleArrayProperty( final String identifier, final long numElements )
+	{
+		final List< Object > dummies = Collections.nCopies( ( int ) numElements, null );
+		final FunctionTypes.ToDoubleArrayFunction< Object > accessor = o -> null;
+		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
+				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
+				.add( identifier, accessor, 2, o -> new long[] { 0, 2 } )
+				.createGeffProperties()
+				.property( identifier );
+	}
+
+	/**
+	 * Synthesize an optional 2D var-length property with all values missing,
+	 * e.g. for the mesh shape of spots without one.
+	 */
+	public static GeffProperty< ? > missingFloatArrayProperty( final String identifier, final long numElements )
+	{
+		final List< Object > dummies = Collections.nCopies( ( int ) numElements, null );
+		final FunctionTypes.ToFloatArrayFunction< Object > accessor = o -> null;
+		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
+				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
+				.add( identifier, accessor, 2, o -> new long[] { 0, 3 } )
+				.createGeffProperties()
+				.property( identifier );
+	}
+
+	/**
+	 * Synthesize an optional 2D var-length property with all values missing,
+	 * e.g. for the mesh triangle indices of spots without one.
+	 */
+	public static GeffProperty< ? > missingLongArrayProperty( final String identifier, final long numElements )
+	{
+		final List< Object > dummies = Collections.nCopies( ( int ) numElements, null );
+		final FunctionTypes.ToLongArrayFunction< Object > accessor = o -> null;
+		return new GeffPropertyWriter<>( dummies, ElementType.NODE )
+				.id( ( java.util.function.ToLongFunction< Object > ) o -> 0L, "<u8" )
+				.add( identifier, accessor, 2, o -> new long[] { 0, 3 } )
 				.createGeffProperties()
 				.property( identifier );
 	}

@@ -497,13 +497,10 @@ public class TmGeffReader implements TrackMateFileReader
 			ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D );
 
 			final boolean hasPolygons = props.properties().containsKey( POLYGON_PROP );
-			final boolean hasMeshes = props.properties().containsKey( MESH_V_PROP )
-					&& props.properties().containsKey( MESH_VN_PROP )
-					&& props.properties().containsKey( MESH_F_PROP );
-			if ( hasMeshes && hasPolygons )
-				throw new GeffException( "Cannot handle a model with both polygon and mesh shapes." );
 
-			// Select the builder adapted to the content of the file.
+			// Select the builder adapted to the content of the file. In 3D the
+			// shape properties are always present (synthesized as absent when
+			// missing by the mapper), so one builder dispatches per spot.
 			final AbstractSpotBuilder builder;
 			if ( is2D )
 			{
@@ -514,10 +511,7 @@ public class TmGeffReader implements TrackMateFileReader
 			}
 			else
 			{
-				if ( hasMeshes )
-					builder = new SpotMeshBuilder3D( spots );
-				else
-					builder = new SpotBaseBuilder3D( spots );
+				builder = new SpotShapeBuilder3D( spots );
 			}
 
 			// Build the spots.
@@ -975,29 +969,6 @@ public class TmGeffReader implements TrackMateFileReader
 		}
 	}
 
-	public static class SpotBaseBuilder3D extends AbstractSpotBuilder
-	{
-		SpotBaseBuilder3D( final SpotCollection spots )
-		{
-			super( spots );
-		}
-
-		@NodeConstructor
-		public void addNode(
-				@FromId final long id,
-				@FromProperty( "x" ) final double x,
-				@FromProperty( "y" ) final double y,
-				@FromProperty( "z" ) final double z,
-				@FromProperty( "t" ) final int t,
-				@FromProperty( RADIUS_PROP_NAME ) final Maybe.MaybeDouble r,
-				@FromProperty( TRACKMATE_SPOT_ID_PROP ) final OptionalInt trackmateId,
-				@FromProperty( NAME_PROP ) final Optional< String > name )
-		{
-			final SpotBase spot = new SpotBase( spotId( trackmateId ) );
-			setUp( spot, x, y, z, t, r, name );
-		}
-	}
-
 	public static class SpotRoiBuilder2D extends AbstractSpotBuilder
 	{
 		SpotRoiBuilder2D( final SpotCollection spots )
@@ -1017,32 +988,29 @@ public class TmGeffReader implements TrackMateFileReader
 				@FromProperty( NAME_PROP ) final Optional< String > name )
 		{
 			final Spot spot;
-			if ( !polygon.isPresent() )
-			{
-				spot = new SpotBase( spotId( trackmateId ) );
-			}
-			else
+			if ( polygon.isPresent() )
 			{
 				// Polygon coordinates are relative to the spot center, as
 				// mandated by the GEFF spec — just like SpotRoi.
-				final double[] p = polygon.get();
-				final int nPoints = p.length / 2;
-				final double[] xp = new double[ nPoints ];
-				final double[] yp = new double[ nPoints ];
-				for ( int i = 0; i < nPoints; i++ )
-				{
-					xp[ i ] = p[ 2 * i ];
-					yp[ i ] = p[ 2 * i + 1 ];
-				}
-				spot = new SpotRoi( spotId( trackmateId ), xp, yp );
+				spot = buildRoi( spotId( trackmateId ), polygon.get() );
+			}
+			else
+			{
+				spot = new SpotBase( spotId( trackmateId ) );
 			}
 			setUp( spot, x, y, 0., t, r, name );
 		}
 	}
 
-	public static class SpotMeshBuilder3D extends AbstractSpotBuilder
+	/**
+	 * The 3D spot builder: dispatches per spot between a mesh, a planar ROI
+	 * and a plain spot, based on which shape properties are present for the
+	 * spot. Both shape properties are always bound: the mapper synthesizes
+	 * them as absent when the file does not have them.
+	 */
+	public static class SpotShapeBuilder3D extends AbstractSpotBuilder
 	{
-		SpotMeshBuilder3D( final SpotCollection spots )
+		SpotShapeBuilder3D( final SpotCollection spots )
 		{
 			super( spots );
 		}
@@ -1056,21 +1024,43 @@ public class TmGeffReader implements TrackMateFileReader
 				@FromProperty( "t" ) final int t,
 				@FromProperty( RADIUS_PROP_NAME ) final Maybe.MaybeDouble r,
 				@FromProperty( TRACKMATE_SPOT_ID_PROP ) final OptionalInt trackmateId,
+				@FromProperty( POLYGON_PROP ) final Optional< double[] > polygon,
 				@FromProperty( MESH_V_PROP ) final Optional< float[] > meshVertices,
 				@FromProperty( MESH_F_PROP ) final Optional< long[] > meshTriangles,
 				@FromProperty( NAME_PROP ) final Optional< String > name )
 		{
 			final Spot spot;
-			if ( !meshVertices.isPresent() || !meshTriangles.isPresent() )
-			{
-				spot = new SpotBase( spotId( trackmateId ) );
-			}
-			else
+			if ( meshVertices.isPresent() && meshTriangles.isPresent() )
 			{
 				spot = new SpotMesh( spotId( trackmateId ), buildMesh2( meshVertices.get(), meshTriangles.get() ) );
 			}
+			else if ( polygon.isPresent() )
+			{
+				spot = buildRoi( spotId( trackmateId ), polygon.get() );
+			}
+			else
+			{
+				spot = new SpotBase( spotId( trackmateId ) );
+			}
 			setUp( spot, x, y, z, t, r, name );
 		}
+	}
+
+	/**
+	 * Builds a {@link SpotRoi} from the interleaved XY polygon vertices of the
+	 * GEFF file, relative to the spot center.
+	 */
+	private static SpotRoi buildRoi( final int id, final double[] p )
+	{
+		final int nPoints = p.length / 2;
+		final double[] xp = new double[ nPoints ];
+		final double[] yp = new double[ nPoints ];
+		for ( int i = 0; i < nPoints; i++ )
+		{
+			xp[ i ] = p[ 2 * i ];
+			yp[ i ] = p[ 2 * i + 1 ];
+		}
+		return new SpotRoi( id, xp, yp );
 	}
 
 	/**

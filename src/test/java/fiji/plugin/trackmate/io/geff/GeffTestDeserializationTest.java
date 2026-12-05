@@ -3,8 +3,11 @@ package fiji.plugin.trackmate.io.geff;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,10 +29,13 @@ import fiji.plugin.trackmate.Settings;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.SpotBase;
 import fiji.plugin.trackmate.SpotCollection;
+import fiji.plugin.trackmate.SpotMesh;
 import fiji.plugin.trackmate.SpotRoi;
 import fiji.plugin.trackmate.TrackModel;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettings;
 import fiji.plugin.trackmate.io.xml.TmXmlReader;
+
+import net.imglib2.mesh.impl.nio.BufferMesh;
 
 /**
  * Tests that check that a TrackMate model, settings etc, can be written and
@@ -216,6 +222,81 @@ public class GeffTestDeserializationTest extends GeffTestBase
 		assertThat( readBackSpots.get( "Spot_2" ).getFeature( "CUSTOM_QUALITY" ) )
 				.as( "absent feature is not fabricated as 0" )
 				.isNull();
+	}
+
+	/**
+	 * Tests that a model mixing 3D mesh spots and plain spots round-trips:
+	 * the mesh vertices and triangles must be preserved, and the plain spots
+	 * must stay plain.
+	 */
+	@Test
+	public void testMeshSerialization() throws Exception
+	{
+		// 3 tetrahedron meshes, of different sizes and positions, plus 1
+		// plain spot, all in one track.
+		final Model model = new Model();
+		model.setPhysicalUnits( "µm", "min" );
+		final double[][] centers = { { 10, 20, 30 }, { 40, 50, 60 }, { 70, 80, 90 } };
+		final double[] sizes = { 5., 8., 12. };
+		final Spot[] spots = new Spot[ 4 ];
+		model.beginUpdate();
+		try
+		{
+			for ( int i = 0; i < centers.length; i++ )
+			{
+				final SpotMesh spot = new SpotMesh( tetrahedron( centers[ i ], sizes[ i ] ), 1. + i, "m" + i );
+				spot.putFeature( Spot.FRAME, 0. );
+				spots[ i ] = spot;
+				model.getSpots().add( spot, 0 );
+			}
+			spots[ 3 ] = new SpotBase( 100, 110, 120, 1.5, 2., "plain" );
+			spots[ 3 ].putFeature( Spot.FRAME, 0. );
+			model.getSpots().add( spots[ 3 ], 0 );
+			model.addEdge( spots[ 0 ], spots[ 1 ], 1. );
+			model.addEdge( spots[ 1 ], spots[ 2 ], 1. );
+		}
+		finally
+		{
+			model.endUpdate();
+		}
+		final FeatureModel fm = model.getFeatureModel();
+		fm.putTrackFeature( 0, TrackIndexAnalyzer.TRACK_ID, 0. );
+		fm.putTrackFeature( 0, TrackDurationAnalyzer.TRACK_START, 0. );
+		fm.putTrackFeature( 0, TrackLocationAnalyzer.X_LOCATION, 40. );
+		fm.putTrackFeature( 0, TrackLocationAnalyzer.Y_LOCATION, 50. );
+
+		final String geffFile = new File( temporaryFolder.getRoot(), "mesh.geff" ).getAbsolutePath();
+		final TmGeffWriter writer = new TmGeffWriter( geffFile );
+		writer.appendModel( model );
+		writer.write();
+
+		final TmGeffReader reader = new TmGeffReader( geffFile );
+		assertThat( reader.isReadingOk() )
+				.as( "reading the mesh GEFF file" )
+				.isTrue();
+		final Model readBack = reader.getModel();
+
+		int nMeshes = 0;
+		for ( final Spot spot : readBack.getSpots().iterable( 0, false ) )
+		{
+			final Spot original = byName( model, spot.getName() );
+			assertThat( original )
+					.as( "spot %s found in the original model", spot.getName() )
+					.isNotNull();
+			if ( original instanceof SpotMesh )
+			{
+				assertThat( spot ).isInstanceOf( SpotMesh.class );
+				checkMesh( ( SpotMesh ) original, ( SpotMesh ) spot, spot.getName() );
+				nMeshes++;
+			}
+			else
+			{
+				assertThat( spot ).isNotInstanceOf( SpotMesh.class );
+			}
+		}
+		assertThat( nMeshes )
+				.as( "the 3 mesh spots round-tripped" )
+				.isEqualTo( 3 );
 	}
 
 	/**
@@ -568,6 +649,105 @@ public class GeffTestDeserializationTest extends GeffTestBase
 								.isEqualTo( expected );
 					} );
 		} );
+	}
+
+	private static Spot byName( final Model model, final String name )
+	{
+		for ( final Spot s : model.getSpots().iterable( 0, false ) )
+			if ( s.getName().equals( name ) )
+				return s;
+		return null;
+	}
+
+	private static void checkMesh( final SpotMesh s1, final SpotMesh s2, final String name )
+	{
+		final BufferMesh m1 = s1.getMesh();
+		final BufferMesh m2 = s2.getMesh();
+
+		assertThat( m2.vertices().size() )
+				.as( "%s: vertex count", name )
+				.isEqualTo( m1.vertices().size() );
+		assertThat( m2.triangles().size() )
+				.as( "%s: triangle count", name )
+				.isEqualTo( m1.triangles().size() );
+
+		// Vertices: sort lexicographically and compare; the vertex order in
+		// the file might differ from the original one, but the set must be
+		// the same.
+		final List< double[] > v1 = sorted( m1 );
+		final List< double[] > v2 = sorted( m2 );
+		for ( int i = 0; i < v1.size(); i++ )
+			assertThat( v2.get( i ) )
+					.as( "%s: vertex %d", name, i )
+					.isEqualTo( v1.get( i ) );
+
+		// Triangles: index triplets remapped to the lex-sorted vertex ranks,
+		// each triplet itself sorted, so the comparison is insensitive to the
+		// vertex order in the file.
+		final List< int[] > t1 = sortedTriangles( m1, v1 );
+		final List< int[] > t2 = sortedTriangles( m2, v2 );
+		assertThat( t2 )
+				.as( "%s: triangle count", name )
+				.hasSameSizeAs( t1 );
+		for ( int i = 0; i < t1.size(); i++ )
+			assertThat( t2.get( i ) )
+					.as( "%s: triangle %d", name, i )
+					.isEqualTo( t1.get( i ) );
+	}
+
+	private static List< double[] > sorted( final BufferMesh m )
+	{
+		final List< double[] > out = new ArrayList<>();
+		for ( int i = 0; i < m.vertices().sizel(); i++ )
+			out.add( new double[] { m.vertices().xf( i ), m.vertices().yf( i ), m.vertices().zf( i ) } );
+		out.sort( ( a, b ) -> Arrays.compare( a, b ) );
+		return out;
+	}
+
+	/**
+	 * Returns the triangles of the mesh, as index triplets into the
+	 * lex-sorted vertex list, each triplet itself sorted.
+	 */
+	private static List< int[] > sortedTriangles( final BufferMesh m, final List< double[] > sortedVerts )
+	{
+		final Map< List< Double >, Integer > rank = new HashMap<>();
+		for ( int i = 0; i < sortedVerts.size(); i++ )
+			rank.put( Arrays.asList( sortedVerts.get( i )[ 0 ], sortedVerts.get( i )[ 1 ], sortedVerts.get( i )[ 2 ] ), Integer.valueOf( i ) );
+
+		final List< int[] > out = new ArrayList<>();
+		for ( int i = 0; i < m.triangles().sizel(); i++ )
+		{
+			final int[] tri = new int[ 3 ];
+			tri[ 0 ] = rank.get( vertexKey( m, m.triangles().vertex0( i ) ) ).intValue();
+			tri[ 1 ] = rank.get( vertexKey( m, m.triangles().vertex1( i ) ) ).intValue();
+			tri[ 2 ] = rank.get( vertexKey( m, m.triangles().vertex2( i ) ) ).intValue();
+			Arrays.sort( tri );
+			out.add( tri );
+		}
+		return out;
+	}
+
+	private static List< Double > vertexKey( final BufferMesh m, final int vertexIndex )
+	{
+		return Arrays.asList(
+				( Double ) ( double ) m.vertices().xf( vertexIndex ),
+				( Double ) ( double ) m.vertices().yf( vertexIndex ),
+				( Double ) ( double ) m.vertices().zf( vertexIndex ) );
+	}
+
+	private static BufferMesh tetrahedron( final double[] c, final double s )
+	{
+		final float fx = ( float ) c[ 0 ], fy = ( float ) c[ 1 ], fz = ( float ) c[ 2 ], fs = ( float ) s;
+		final BufferMesh mesh = new BufferMesh( 4, 4 );
+		mesh.vertices().addf( fx + fs, fy + fs, fz + fs, 0, 0, 0, 0, 0 );
+		mesh.vertices().addf( fx - fs, fy - fs, fz + fs, 0, 0, 0, 0, 0 );
+		mesh.vertices().addf( fx - fs, fy + fs, fz - fs, 0, 0, 0, 0, 0 );
+		mesh.vertices().addf( fx + fs, fy - fs, fz - fs, 0, 0, 0, 0, 0 );
+		mesh.triangles().addf( 0, 1, 2, 0, 0, 0 );
+		mesh.triangles().addf( 0, 3, 1, 0, 0, 0 );
+		mesh.triangles().addf( 0, 2, 3, 0, 0, 0 );
+		mesh.triangles().addf( 1, 3, 2, 0, 0, 0 );
+		return mesh;
 	}
 
 	@BeforeClass
