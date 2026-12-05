@@ -290,4 +290,43 @@ public class GeffTestForeignFilesTest extends GeffTestBase
 		// Every spot is a vertex of the track graph, orphan or not.
 		assertEquals( model.getSpots().getNSpots( false ), trackModel.vertexSet().size() );
 	}
+
+	/**
+	 * A foreign file without declared axes: the space dimension is inferred
+	 * from the literal axis names, so the model is 3D here.
+	 */
+	@Test
+	public void testForeignFileWithoutAxes() throws IOException, org.litt.geff.GeffException
+	{
+		final Path dir = Files.createTempDirectory( "GeffTestForeignFilesTest" );
+		final String zarrPath = dir.resolve( "foreign-noaxes.geff" ).toString();
+
+		final long[] counter = { 0 };
+		final GeffProperties props = new GeffPropertyWriter<>( SPOTS, ElementType.NODE )
+				.id( ( ToLongFunction< ForeignSpot > ) o -> counter[ 0 ]++, "<u8" )
+				.add( "x", ( FunctionTypes.ToNullableDoubleFunction< ForeignSpot > ) ForeignSpot::positionX )
+				.add( "y", ( FunctionTypes.ToNullableDoubleFunction< ForeignSpot > ) ForeignSpot::positionY )
+				.add( "z", ( FunctionTypes.ToNullableDoubleFunction< ForeignSpot > ) ForeignSpot::positionZ )
+				.add( "t", ( FunctionTypes.ToNullableIntFunction< ForeignSpot > ) ForeignSpot::time )
+				.createGeffProperties();
+
+		try (final N5Writer n5 = IoUtils.createZarrWriter( zarrPath ))
+		{
+			PropertyWriter.writeProperties( n5, props, null, 0, null );
+			final GeffMetadata metadata = new GeffMetadata( "1.3", true );
+			final Map< String, PropMetadata > nodePropsMetadata = new LinkedHashMap<>();
+			nodePropsMetadata.put( "x", new PropMetadata( "x", "float64", false, null, null, null ) );
+			nodePropsMetadata.put( "y", new PropMetadata( "y", "float64", false, null, null, null ) );
+			nodePropsMetadata.put( "z", new PropMetadata( "z", "float64", false, null, null, null ) );
+			nodePropsMetadata.put( "t", new PropMetadata( "t", "int32", false, null, null, null ) );
+			metadata.setNodePropsMetadata( nodePropsMetadata );
+			// No axes declared.
+			GeffMetadata.writeToZarr( metadata, zarrPath );
+		}
+
+		final TmGeffReader reader = new TmGeffReader( zarrPath );
+		final Model model = reader.getModel();
+		assertTrue( reader.isReadingOk() );
+		checkModel( model );
+	}
 }

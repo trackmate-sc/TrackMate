@@ -451,7 +451,14 @@ public class TmGeffReader implements TrackMateFileReader
 		String spaceUnits = null;
 		String timeUnits = null;
 		int spaceDim = 0;
-		for ( final GeffAxis axis : metadata.getGeffAxes() )
+		final List< GeffAxis > axes = metadata.getGeffAxes();
+		if ( axes == null )
+		{
+			// No declared axes: infer the space dimension from the literal
+			// axis names, which the mapper accepts as-is.
+			spaceDim = props.properties().containsKey( "z" ) ? 3 : 2;
+		}
+		else for ( final GeffAxis axis : axes )
 		{
 			if ( axis.getType().equals( GeffAxis.TYPE_SPACE ) )
 			{
