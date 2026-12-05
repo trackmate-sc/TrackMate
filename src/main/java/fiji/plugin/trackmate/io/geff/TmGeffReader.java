@@ -670,6 +670,8 @@ public class TmGeffReader implements TrackMateFileReader
 			{
 				edgeProps.elementIndex().set( i );
 				final DefaultWeightedEdge edge = edgeList.get( i );
+				if ( edge == null )
+					continue; // A duplicate or self-loop edge, rejected by the graph.
 				final Spot source = graph.getEdgeSource( edge );
 				final Spot target = graph.getEdgeTarget( edge );
 
@@ -1138,7 +1140,12 @@ public class TmGeffReader implements TrackMateFileReader
 				throw new IllegalStateException( "Edge refers to unknown GEFF node ids: [" + ids[ 0 ] + ", " + ids[ 1 ] + "]." );
 			graph.addVertex( source );
 			graph.addVertex( target );
-			edgeList.add( graph.addEdge( source, target ) );
+			/*
+			 * The graph rejects parallel edges and self-loops; the null entry
+			 * is skipped in the post-processing pass. We will need to add
+			 * something to the list to keep it aligned with the read elements.
+			 */
+			edgeList.add( source.equals( target ) ? null : graph.addEdge( source, target ) );
 		}
 	}
 }
