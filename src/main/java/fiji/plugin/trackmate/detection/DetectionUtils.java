@@ -191,7 +191,8 @@ public class DetectionUtils
 	public static final boolean is2D( final Model model )
 	{
 		final AtomicBoolean is2dFlag = new AtomicBoolean( true );
-		model.getSpots().iterable( true ).forEach( spot -> {
+		// All spots, visible or not: a hidden 3D spot still makes the model 3D.
+		model.getSpots().iterable( false ).forEach( spot -> {
 			final double z = spot.getDoublePosition( 2 );
 			// check with tolerance
 			if ( Math.abs( z ) > 1e-10 )
