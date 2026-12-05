@@ -36,7 +36,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
@@ -87,6 +86,8 @@ import net.imglib2.mesh.Meshes;
 import net.imglib2.mesh.impl.nio.BufferMesh;
 import net.imglib2.mesh.impl.nio.BufferMesh.Triangles;
 import net.imglib2.mesh.impl.nio.BufferMesh.Vertices;
+import net.imglib2.type.logic.BoolType;
+import net.imglib2.type.numeric.RealType;
 import net.imglib2.type.numeric.integer.UnsignedIntType;
 import net.imglib2.type.numeric.real.DoubleType;
 
@@ -453,6 +454,25 @@ public class TmGeffReader implements TrackMateFileReader
 			FeatureModelIO.fromJsonTree( ( Map< String, Object > ) featureDeclarations, model.getFeatureModel() );
 	}
 
+	/**
+	 * The value of the property at the current element index, as a TrackMate
+	 * feature, or null when the property does not map to one: var-length
+	 * properties, missing values, and non-numeric types. Booleans map to
+	 * 0 and 1.
+	 */
+	private static Double asFeatureValue( final GeffProperty< ? > prop )
+	{
+		if ( prop.isVarlength() )
+			return null; // We do not know how to interpret it as a feature.
+		if ( prop.isMissing() )
+			return null; // Leave the feature unset, as in the XML format.
+		if ( prop.type() instanceof BoolType )
+			return Suppliers.asMaybeBooleanSupplier( prop ).get().get() ? Double.valueOf( 1. ) : Double.valueOf( 0. );
+		if ( !( prop.type() instanceof RealType ) )
+			return null; // Strings and other non-numeric types are not features.
+		return Double.valueOf( Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) ).getAsDouble() );
+	}
+
 	private boolean readUnits( final Model model, final GeffProperties props )
 	{
 		String spaceUnits = null;
@@ -590,12 +610,9 @@ public class TmGeffReader implements TrackMateFileReader
 				if ( trackIdProp != null && trackIdProp.equals( key ) )
 					continue;
 				final GeffProperty< ? > prop = entry.getValue();
-				if ( prop.isVarlength() )
-					continue; // We do not know how to interpret it as a feature.
-				if ( prop.isMissing() )
-					continue; // Leave the feature unset, as in the XML format.
-				final DoubleSupplier value = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) );
-				spot.putFeature( key, Double.valueOf( value.getAsDouble() ) );
+				final Double value = asFeatureValue( prop );
+				if ( value != null )
+					spot.putFeature( key, value );
 			}
 		}
 	}
@@ -700,12 +717,9 @@ public class TmGeffReader implements TrackMateFileReader
 					if ( key.equals( SPOT_SOURCE_ID ) || key.equals( SPOT_TARGET_ID ) )
 						continue;
 					final GeffProperty< ? > prop = entry.getValue();
-					if ( prop.isVarlength() )
-						continue; // We do not know how to interpret it as a feature.
-					if ( prop.isMissing() )
-						continue; // Leave the feature unset, as in the XML format.
-					final DoubleSupplier value = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) );
-					fm.putEdgeFeature( edge, key, Double.valueOf( value.getAsDouble() ) );
+					final Double value = asFeatureValue( prop );
+					if ( value != null )
+						fm.putEdgeFeature( edge, key, value );
 				}
 
 				// Edge weight.
@@ -831,18 +845,14 @@ public class TmGeffReader implements TrackMateFileReader
 						continue;
 
 					final GeffProperty< ? > prop = entry.getValue();
-					if ( prop.isVarlength() )
-						continue; // We do not know how to interpret it as a feature.
-					if ( prop.isMissing() )
-						continue; // Leave the feature unset, as in the XML format.
-
 					if ( key.equals( RADIUS_PROP_NAME ) )
 					{
 						// The excursion radius was serialized as the sphere
 						// radius of the track node. Restore the TrackMate
 						// feature as twice it.
-						final double r = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) ).getAsDouble();
-						fm.putTrackFeature( trackID, TRACK_MAX_DISTANCE_TRAVELED, Double.valueOf( 2. * r ) );
+						final Double r = asFeatureValue( prop );
+						if ( r != null )
+							fm.putTrackFeature( trackID, TRACK_MAX_DISTANCE_TRAVELED, Double.valueOf( 2. * r.doubleValue() ) );
 						continue;
 					}
 
@@ -860,8 +870,9 @@ public class TmGeffReader implements TrackMateFileReader
 					else
 						featureKey = key;
 
-					final double val = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) ).getAsDouble();
-					fm.putTrackFeature( trackID, featureKey, Double.valueOf( val ) );
+					final Double value = asFeatureValue( prop );
+					if ( value != null )
+						fm.putTrackFeature( trackID, featureKey, value );
 				}
 			}
 		}
