@@ -45,7 +45,8 @@ import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.SpotBase;
 import fiji.plugin.trackmate.gui.GuiModel;
-import fiji.plugin.trackmate.io.xml.TmXmlReader;
+import fiji.plugin.trackmate.io.TrackMateFileReader;
+import fiji.plugin.trackmate.io.TrackMateFileReaders;
 import fiji.plugin.trackmate.util.TMUtils;
 
 public class MergeFileAction extends AbstractTMAction
@@ -87,7 +88,7 @@ public class MergeFileAction extends AbstractTMAction
 		file = tmpFile;
 
 		// Read the file content
-		final TmXmlReader reader = new TmXmlReader( file.getPath() );
+		final TrackMateFileReader reader = TrackMateFileReaders.open( file.getPath(), logger );
 		if ( !reader.isReadingOk() )
 		{
 			logger.error( reader.getErrorMessage() );
@@ -97,6 +98,12 @@ public class MergeFileAction extends AbstractTMAction
 
 		// Model
 		final Model modelToMerge = reader.getModel();
+		if ( null == modelToMerge )
+		{
+			logger.error( reader.getErrorMessage() );
+			logger.error( "Aborting.\n" );
+			return;
+		}
 		final Model model = guiModel.getModel();
 		final int nNewTracks = modelToMerge.getTrackModel().nTracks( true );
 
