@@ -24,7 +24,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,11 +34,7 @@ import org.janelia.saalfeldlab.n5.Compression;
 import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.scicomp.n5.zstandard.ZstandardCompression;
 import org.jgrapht.graph.DefaultWeightedEdge;
-import org.litt.geff.GeffAxis;
-import org.litt.geff.GeffDisplayHints;
 import org.litt.geff.GeffMetadata;
-import org.litt.geff.MeshMetadata;
-import org.litt.geff.PropMetadata;
 import org.litt.geff.RelatedObjects;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
@@ -52,7 +47,6 @@ import org.litt.geff.props.Maybe;
 
 import com.google.gson.JsonElement;
 
-import fiji.plugin.trackmate.Dimension;
 import fiji.plugin.trackmate.FeatureModel;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Settings;
@@ -63,11 +57,9 @@ import fiji.plugin.trackmate.SpotRoi;
 import fiji.plugin.trackmate.TrackMate;
 import fiji.plugin.trackmate.TrackModel;
 import fiji.plugin.trackmate.detection.DetectionUtils;
-import fiji.plugin.trackmate.features.FeatureUtils;
 import fiji.plugin.trackmate.features.track.TrackIndexAnalyzer;
 import fiji.plugin.trackmate.features.track.TrackLocationAnalyzer;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettings;
-import fiji.plugin.trackmate.gui.displaysettings.DisplaySettings.TrackMateObject;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettingsIO;
 import fiji.plugin.trackmate.io.IOUtils;
 import fiji.plugin.trackmate.io.json.FeatureModelIO;
@@ -83,7 +75,7 @@ public class TmGeffWriter
 {
 
 	// Because we specify meshes. To check later.
-	private static final String GEFF_VERSION = "1.3.1";
+	static final String GEFF_VERSION = "1.3.1";
 
 	static final String TRACKMATE_SPOT_ID_PROP = "trackmate_spot_id";
 
@@ -110,7 +102,7 @@ public class TmGeffWriter
 	 * property mapped to the GEFF {@code lineage} track node prop
 	 * ({@link TrackIndexAnalyzer#TRACK_ID}).
 	 */
-	private static final Set< String > SKIP_PROPS = Set.of( FRAME, POSITION_X, POSITION_Y, POSITION_Z, RADIUS, TRACK_ID );
+	static final Set< String > SKIP_PROPS = Set.of( FRAME, POSITION_X, POSITION_Y, POSITION_Z, RADIUS, TRACK_ID );
 
 	private final String geffPath;
 
@@ -511,12 +503,12 @@ public class TmGeffWriter
 
 		// Store the writer for later use in write().
 		this.trackWriter = trackWriter;
-		this.trackMetadata = buildTrackMetadata( model, is2D, trackFeatureKeys, hasTrackRadius );
+		this.trackMetadata = GeffMetadataBuilder.buildTrackMetadata( model, is2D, trackFeatureKeys, hasTrackRadius );
 		return new TracksReport( true, trackFeatureKeys, hasTrackRadius );
 	}
 
 	/** The things returned by {@link #appendSpots(Model, boolean)}. */
-	private record SpotsReport(
+	record SpotsReport(
 			TObjectIntMap< Spot > spotToId,
 			Set< String > featureKeys,
 			boolean hasRoi,
@@ -525,11 +517,11 @@ public class TmGeffWriter
 	{}
 
 	/** The things returned by {@link #appendEdges(Model, boolean, TObjectIntMap)}. */
-	private record EdgesReport( Set< String > featureKeys )
+	record EdgesReport( Set< String > featureKeys )
 	{}
 
 	/** The things returned by {@link #appendTracks(Model, boolean)}. */
-	private record TracksReport(
+	record TracksReport(
 			boolean hasTracks,
 			Set< String > featureKeys,
 			boolean hasTrackRadius )
@@ -679,190 +671,7 @@ public class TmGeffWriter
 			final EdgesReport edgesReport,
 			final TracksReport tracksReport )
 	{
-		final FeatureModel fm = model.getFeatureModel();
-		final String spaceUnits = model.getSpaceUnits();
-		final String timeUnits = model.getTimeUnits();
-		final Set< String > spotFeatureKeys = spotsReport.featureKeys();
-		final boolean hasRoi = spotsReport.hasRoi();
-		final boolean hasMesh = spotsReport.hasMesh();
-		final boolean hasNames = spotsReport.hasNames();
-		final boolean hasTracks = tracksReport.hasTracks();
-
-		// Axes. Space and time axes use the GEFF conventional names
-		// 'x', 'y', 'z' and 't' (not the TrackMate feature keys).
-		final List< GeffAxis > axes = new ArrayList<>();
-		final double[] minMaxT = FeatureUtils.autoMinMax( model, TrackMateObject.SPOTS, FRAME, false );
-		axes.add( GeffAxis.createTimeAxis( "t", timeUnits, boundIfFinite( minMaxT[ 0 ] ), boundIfFinite( minMaxT[ 1 ] ) ) );
-		final String[] spaceFeatures = is2D
-				? new String[] { POSITION_X, POSITION_Y }
-				: new String[] { POSITION_X, POSITION_Y, POSITION_Z };
-		for ( int i = 0; i < spaceFeatures.length; i++ )
-		{
-			final double[] minMax = FeatureUtils.autoMinMax( model, TrackMateObject.SPOTS, spaceFeatures[ i ], false );
-			axes.add( GeffAxis.createSpaceAxis( "xyz".substring( i, i + 1 ), spaceUnits, boundIfFinite( minMax[ 0 ] ), boundIfFinite( minMax[ 1 ] ) ) );
-		}
-		metadata.setGeffAxes( axes );
-
-		// Display hints.
-		final GeffDisplayHints displayHints = new GeffDisplayHints();
-		displayHints.setDisplayHorizontal( "x" );
-		displayHints.setDisplayVertical( "y" );
-		displayHints.setDisplayTime( "t" );
-		if ( !is2D )
-			displayHints.setDisplayDepth( "z" );
-		metadata.setDisplayHints( displayHints );
-
-		// Node properties metadata.
-		final Map< String, Boolean > isInt = fm.getSpotFeatureIsInt();
-		final Map< String, PropMetadata > nodePropsMetadata = new LinkedHashMap<>();
-
-		nodePropsMetadata.put( "t", new PropMetadata( "t", "uint32", false, timeUnits, Spot.FEATURE_NAMES.get( FRAME ), null ) );
-		nodePropsMetadata.put( "x", new PropMetadata( "x", "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( POSITION_X ), null ) );
-		nodePropsMetadata.put( "y", new PropMetadata( "y", "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( POSITION_Y ), null ) );
-		if ( !is2D )
-			nodePropsMetadata.put( "z", new PropMetadata( "z", "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( POSITION_Z ), null ) );
-		nodePropsMetadata.put( RADIUS_PROP_NAME, new PropMetadata( RADIUS_PROP_NAME, "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( RADIUS ), "The radius of the spot" ) );
-		nodePropsMetadata.put( TRACKMATE_SPOT_ID_PROP, new PropMetadata( TRACKMATE_SPOT_ID_PROP, "uint32", false, null, "TrackMate ID", "The TrackMate internal ID of spots" ) );
-		if ( hasNames )
-			nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "str", false, null, "Spot name", "The name of the spot" ) );
-
-		// Track ID, mapped to the GEFF 'lineage' track node prop. Only when
-		// the model has tracks (the property would consist of only missing
-		// values otherwise).
-		if ( hasTracks )
-		{
-			nodePropsMetadata.put( TRACK_ID, new PropMetadata( TRACK_ID, "uint32", false, null, "Track ID", "The TrackMate track ID of the spot" ) );
-			metadata.setTrackNodeProps( Map.of( "lineage", TRACK_ID ) );
-		}
-
-		for ( final String feature : spotFeatureKeys )
-		{
-			if ( SKIP_PROPS.contains( feature ) )
-				continue;
-			final String dType = isInt.getOrDefault( feature, Boolean.FALSE ).booleanValue() ? "uint32" : "float64";
-			final Dimension dimension = fm.getSpotFeatureDimensions().get( feature );
-			final String unit = ( dimension == null ) ? null : dimension.units( spaceUnits, timeUnits );
-			final String name = fm.getSpotFeatureNames().get( feature );
-			nodePropsMetadata.put( feature, new PropMetadata( feature, dType, false, unit, name, null ) );
-		}
-
-		if ( hasRoi )
-			nodePropsMetadata.put( POLYGON_PROP, new PropMetadata( POLYGON_PROP, "float64", true, spaceUnits, "Polygon", "Interleaved XY coordinates of the polygon vertices, relative to the spot center" ) );
-
-		if ( hasMesh )
-		{
-			nodePropsMetadata.put( MESH_V_PROP, new PropMetadata( MESH_V_PROP, "float32", true, spaceUnits, "Mesh vertices", "Interleaved XYZ coordinates of the mesh vertices, relative to the spot center" ) );
-			nodePropsMetadata.put( MESH_VN_PROP, new PropMetadata( MESH_VN_PROP, "float32", true, null, "Mesh vertex normals", "Interleaved XYZ coordinates of the mesh vertex normals" ) );
-			nodePropsMetadata.put( MESH_F_PROP, new PropMetadata( MESH_F_PROP, "int64", true, null, "Mesh triangles", "Flattened indices of the mesh triangles" ) );
-		}
-
-		metadata.setNodePropsMetadata( nodePropsMetadata );
-
-		// Edge properties metadata.
-		final Map< String, PropMetadata > edgePropsMetadata = new LinkedHashMap<>();
-		for ( final String feature : edgesReport.featureKeys() )
-		{
-			final String dType = fm.getEdgeFeatureIsInt().getOrDefault( feature, Boolean.FALSE ).booleanValue() ? "uint32" : "float64";
-			final Dimension dimension = fm.getEdgeFeatureDimensions().get( feature );
-			final String unit = ( dimension == null ) ? null : dimension.units( spaceUnits, timeUnits );
-			final String name = fm.getEdgeFeatureNames().get( feature );
-			edgePropsMetadata.put( feature, new PropMetadata( feature, dType, false, unit, name, null ) );
-		}
-		metadata.setEdgePropsMetadata( edgePropsMetadata );
-
-		// Shape declarations: declare which node property holds the shapes,
-		// as mandated by the GEFF specification.
-		metadata.setSphere( RADIUS_PROP_NAME );
-		if ( hasRoi )
-			metadata.setPolygon( POLYGON_PROP );
-		if ( hasMesh )
-		{
-			final MeshMetadata meshMetadata = new MeshMetadata( MESH_V_PROP, MESH_F_PROP, MESH_VN_PROP, null );
-			meshMetadata.setVertexAxes( List.of( "x", "y", "z" ) );
-			metadata.setMesh( meshMetadata );
-		}
-	}
-
-	/**
-	 * Builds the metadata of the tracks sub-GEFF file. It has one node per
-	 * track, with the core properties {@code t} (the track start), {@code x},
-	 * {@code y}, and possibly {@code z} (the track location), the {@code
-	 * radius} property derived from the excursion of the track, the
-	 * {@code name} property, the {@code VISIBILITY} property, and the other
-	 * track features. There are no edges in this file.
-	 *
-	 * @param model
-	 *            the model the properties come from.
-	 * @param is2D
-	 *            whether the model is 2D (no {@code z} axis).
-	 * @param trackFeatureKeys
-	 *            the track features present somewhere in the model, that are
-	 *            not written as core properties.
-	 * @param hasTrackRadius
-	 *            whether the {@code TRACK_MAX_DISTANCE_TRAVELED} feature is
-	 *            present (the {@code radius} property is written).
-	 * @return the {@link GeffMetadata} to write to the tracks sub-GEFF file.
-	 */
-	private GeffMetadata buildTrackMetadata(
-			final Model model,
-			final boolean is2D,
-			final Set< String > trackFeatureKeys,
-			final boolean hasTrackRadius )
-	{
-		final FeatureModel fm = model.getFeatureModel();
-		final String spaceUnits = model.getSpaceUnits();
-		final String timeUnits = model.getTimeUnits();
-
-		final GeffMetadata trackMetadata = new GeffMetadata( GEFF_VERSION, true );
-
-		// Axes. Same as for the spots, but over the track features.
-		final List< GeffAxis > axes = new ArrayList<>();
-		final double[] minMaxT = FeatureUtils.autoMinMax( model, TrackMateObject.TRACKS, TRACK_START, false );
-		axes.add( GeffAxis.createTimeAxis( "t", timeUnits, boundIfFinite( minMaxT[ 0 ] ), boundIfFinite( minMaxT[ 1 ] ) ) );
-		final String[] spaceFeatures = is2D
-				? new String[] { TrackLocationAnalyzer.X_LOCATION, TrackLocationAnalyzer.Y_LOCATION }
-				: new String[] { TrackLocationAnalyzer.X_LOCATION, TrackLocationAnalyzer.Y_LOCATION, TrackLocationAnalyzer.Z_LOCATION };
-		for ( int i = 0; i < spaceFeatures.length; i++ )
-		{
-			final double[] minMax = FeatureUtils.autoMinMax( model, TrackMateObject.TRACKS, spaceFeatures[ i ], false );
-			axes.add( GeffAxis.createSpaceAxis( "xyz".substring( i, i + 1 ), spaceUnits, boundIfFinite( minMax[ 0 ] ), boundIfFinite( minMax[ 1 ] ) ) );
-		}
-		trackMetadata.setGeffAxes( axes );
-
-		// Display hints.
-		final GeffDisplayHints displayHints = new GeffDisplayHints();
-		displayHints.setDisplayHorizontal( "x" );
-		displayHints.setDisplayVertical( "y" );
-		displayHints.setDisplayTime( "t" );
-		if ( !is2D )
-			displayHints.setDisplayDepth( "z" );
-		trackMetadata.setDisplayHints( displayHints );
-
-		// Node properties metadata.
-		final Map< String, Boolean > isInt = fm.getTrackFeatureIsInt();
-		final Map< String, PropMetadata > nodePropsMetadata = new LinkedHashMap<>();
-		nodePropsMetadata.put( "t", new PropMetadata( "t", "uint32", false, timeUnits, fm.getTrackFeatureNames().get( TRACK_START ), null ) );
-		nodePropsMetadata.put( "x", new PropMetadata( "x", "float64", false, spaceUnits, fm.getTrackFeatureNames().get( TrackLocationAnalyzer.X_LOCATION ), null ) );
-		nodePropsMetadata.put( "y", new PropMetadata( "y", "float64", false, spaceUnits, fm.getTrackFeatureNames().get( TrackLocationAnalyzer.Y_LOCATION ), null ) );
-		if ( !is2D )
-			nodePropsMetadata.put( "z", new PropMetadata( "z", "float64", false, spaceUnits, fm.getTrackFeatureNames().get( TrackLocationAnalyzer.Z_LOCATION ), null ) );
-		if ( hasTrackRadius )
-			nodePropsMetadata.put( RADIUS_PROP_NAME, new PropMetadata( RADIUS_PROP_NAME, "float64", false, spaceUnits, "Radius", "The radius of excursion of the track" ) );
-		nodePropsMetadata.put( VISIBILITY, new PropMetadata( VISIBILITY, "uint32", false, null, Spot.FEATURE_NAMES.get( VISIBILITY ), "Whether the track is visible in the display" ) );
-		nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "str", false, null, "Track name", "The name of the track" ) );
-
-		for ( final String feature : trackFeatureKeys )
-		{
-			final String dType = isInt.getOrDefault( feature, Boolean.FALSE ).booleanValue() ? "uint32" : "float64";
-			final Dimension dimension = fm.getTrackFeatureDimensions().get( feature );
-			final String unit = ( dimension == null ) ? null : dimension.units( spaceUnits, timeUnits );
-			final String name = fm.getTrackFeatureNames().get( feature );
-			nodePropsMetadata.put( feature, new PropMetadata( feature, dType, false, unit, name, null ) );
-		}
-
-		trackMetadata.setNodePropsMetadata( nodePropsMetadata );
-
-		return trackMetadata;
+		GeffMetadataBuilder.buildMainMetadata( metadata, model, is2D, spotsReport, edgesReport, tracksReport );
 	}
 
 	/*
@@ -889,11 +698,6 @@ public class TmGeffWriter
 	private static double z( final Spot spot )
 	{
 		return spot.getDoublePosition( 2 );
-	}
-
-	private static final Double boundIfFinite( final double value )
-	{
-		return Double.isFinite( value ) ? Double.valueOf( value ) : null;
 	}
 
 	private static Double radius( final Spot spot )
