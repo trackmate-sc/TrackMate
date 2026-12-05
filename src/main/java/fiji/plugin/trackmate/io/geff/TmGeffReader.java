@@ -266,13 +266,21 @@ public class TmGeffReader implements TrackMateFileReader
 			if ( metadata == null )
 				return null;
 
+			// Node properties, loaded once: the units and the spot builders
+			// both need them.
+			final GeffProperties props;
+			try (final N5Reader n5 = IoUtils.openZarrReader( geffPath ))
+			{
+				props = PropertyReader.loadProperties( n5, ElementType.NODE );
+			}
+
 			// Units
-			final boolean is2D = readUnits( model );
+			final boolean is2D = readUnits( model, props );
 
 			// Spots
 			final TIntObjectMap< Spot > spotIdMap = new TIntObjectHashMap<>();
 			final TObjectIntMap< Spot > spotTrackIDMap = new TObjectIntHashMap<>();
-			readSpots( model, is2D, spotIdMap, spotTrackIDMap );
+			readSpots( model, props, is2D, spotIdMap, spotTrackIDMap );
 
 			// Edges: build the graph and, when the spot lineage is known, the
 			// track membership maps. The graph is not wired into the model yet:
@@ -438,7 +446,7 @@ public class TmGeffReader implements TrackMateFileReader
 			FeatureModelIO.fromJsonTree( ( Map< String, Object > ) featureDeclarations, model.getFeatureModel() );
 	}
 
-	private boolean readUnits( final Model model )
+	private boolean readUnits( final Model model, final GeffProperties props )
 	{
 		String spaceUnits = null;
 		String timeUnits = null;
@@ -477,106 +485,103 @@ public class TmGeffReader implements TrackMateFileReader
 
 	private void readSpots(
 			final Model model,
+			final GeffProperties props,
 			final boolean is2D,
 			final TIntObjectMap< Spot > spotIdMap,
-			final TObjectIntMap< Spot > spotTrackIDMap ) throws IOException, GeffException
+			final TObjectIntMap< Spot > spotTrackIDMap ) throws GeffException
 	{
 		final SpotCollection spots = model.getSpots();
-		try (final N5Reader n5 = IoUtils.openZarrReader( geffPath ))
+
+		/*
+		 * Map the properties of the file to the TrackMate-canonical names
+		 * the builders expect. We try the display hints first, then
+		 * heuristics on the axis names, then accept the GEFF-conventional
+		 * literal names. TrackMate-specific properties that are missing
+		 * are synthesized with sensible defaults. See
+		 * {@link #mapCoreSpotProps(GeffProperties, boolean)}.
+		 */
+		ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D );
+
+		final boolean hasPolygons = props.properties().containsKey( POLYGON_PROP );
+
+		// Select the builder adapted to the content of the file. In 3D the
+		// shape properties are always present (synthesized as absent when
+		// missing by the mapper), so one builder dispatches per spot.
+		final AbstractSpotBuilder builder;
+		if ( is2D )
 		{
-			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
-
-			/*
-			 * Map the properties of the file to the TrackMate-canonical names
-			 * the builders expect. We try the display hints first, then
-			 * heuristics on the axis names, then accept the GEFF-conventional
-			 * literal names. TrackMate-specific properties that are missing
-			 * are synthesized with sensible defaults. See
-			 * {@link #mapCoreSpotProps(GeffProperties, boolean)}.
-			 */
-			ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D );
-
-			final boolean hasPolygons = props.properties().containsKey( POLYGON_PROP );
-
-			// Select the builder adapted to the content of the file. In 3D the
-			// shape properties are always present (synthesized as absent when
-			// missing by the mapper), so one builder dispatches per spot.
-			final AbstractSpotBuilder builder;
-			if ( is2D )
-			{
-				if ( hasPolygons )
-					builder = new SpotRoiBuilder2D( spots );
-				else
-					builder = new SpotBaseBuilder2D( spots );
-			}
+			if ( hasPolygons )
+				builder = new SpotRoiBuilder2D( spots );
 			else
-			{
-				builder = new SpotShapeBuilder3D( spots );
-			}
+				builder = new SpotBaseBuilder2D( spots );
+		}
+		else
+		{
+			builder = new SpotShapeBuilder3D( spots );
+		}
 
-			// Build the spots.
-			try
-			{
-				final ElementCreator creator = ElementCreator.of( builder, props );
-				for ( int i = 0; i < props.numElements(); i++ )
-					creator.createElement( i );
-			}
-			catch ( final IllegalAccessException | NoSuchMethodException | GeffException e )
-			{
-				throw ( e instanceof GeffException )
-						? ( GeffException ) e
-						: new GeffException( e );
-			}
-
-			/*
-			 * Post-processing pass: rebuild the maps we need for the graph
-			 * (GEFF id -> spot; spot -> TrackMate track id), and put back all
-			 * the features that are not bound in the builders.
-			 */
-			final List< Spot > spotList = builder.spots();
-			// The GEFF id is normally stored as u8, but some writers use other
-			// integer dtypes. Convert it to a common type before reading it,
-			// so that the supplier below works for all of them.
-			final IntSupplier idSupplier = Suppliers.asIntSupplier( props.id().convert( UnsignedIntType::new ) );
-			final String trackIdProp = metadata.getTrackNodeProps() == null
-					? null
-					: metadata.getTrackNodeProps().get( "lineage" );
-			final Supplier< OptionalInt > trackIdSupplier = ( trackIdProp == null )
-					? null
-					: Suppliers.asOptionalIntSupplier( props.properties().get( trackIdProp ) );
-
+		// Build the spots.
+		try
+		{
+			final ElementCreator creator = ElementCreator.of( builder, props );
 			for ( int i = 0; i < props.numElements(); i++ )
+				creator.createElement( i );
+		}
+		catch ( final IllegalAccessException | NoSuchMethodException | GeffException e )
+		{
+			throw ( e instanceof GeffException )
+					? ( GeffException ) e
+					: new GeffException( e );
+		}
+
+		/*
+		 * Post-processing pass: rebuild the maps we need for the graph
+		 * (GEFF id -> spot; spot -> TrackMate track id), and put back all
+		 * the features that are not bound in the builders.
+		 */
+		final List< Spot > spotList = builder.spots();
+		// The GEFF id is normally stored as u8, but some writers use other
+		// integer dtypes. Convert it to a common type before reading it,
+		// so that the supplier below works for all of them.
+		final IntSupplier idSupplier = Suppliers.asIntSupplier( props.id().convert( UnsignedIntType::new ) );
+		final String trackIdProp = metadata.getTrackNodeProps() == null
+				? null
+				: metadata.getTrackNodeProps().get( "lineage" );
+		final Supplier< OptionalInt > trackIdSupplier = ( trackIdProp == null )
+				? null
+				: Suppliers.asOptionalIntSupplier( props.properties().get( trackIdProp ) );
+
+		for ( int i = 0; i < props.numElements(); i++ )
+		{
+			props.elementIndex().set( i );
+			final Spot spot = spotList.get( i );
+
+			// GEFF id -> spot.
+			spotIdMap.put( idSupplier.getAsInt(), spot );
+
+			// spot -> TrackMate track id.
+			if ( trackIdSupplier != null )
 			{
-				props.elementIndex().set( i );
-				final Spot spot = spotList.get( i );
+				final OptionalInt trackID = trackIdSupplier.get();
+				if ( trackID.isPresent() )
+					spotTrackIDMap.put( spot, trackID.getAsInt() );
+			}
 
-				// GEFF id -> spot.
-				spotIdMap.put( idSupplier.getAsInt(), spot );
-
-				// spot -> TrackMate track id.
-				if ( trackIdSupplier != null )
-				{
-					final OptionalInt trackID = trackIdSupplier.get();
-					if ( trackID.isPresent() )
-						spotTrackIDMap.put( spot, trackID.getAsInt() );
-				}
-
-				// All the other properties become features.
-				for ( final Map.Entry< String, GeffProperty< ? > > entry : props.properties().entrySet() )
-				{
-					final String key = entry.getKey();
-					if ( CONSUMED_PROPS.contains( key ) )
-						continue;
-					if ( trackIdProp != null && trackIdProp.equals( key ) )
-						continue;
-					final GeffProperty< ? > prop = entry.getValue();
-					if ( prop.isVarlength() )
-						continue; // We do not know how to interpret it as a feature.
-					if ( prop.isMissing() )
-						continue; // Leave the feature unset, as in the XML format.
-					final DoubleSupplier value = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) );
-					spot.putFeature( key, Double.valueOf( value.getAsDouble() ) );
-				}
+			// All the other properties become features.
+			for ( final Map.Entry< String, GeffProperty< ? > > entry : props.properties().entrySet() )
+			{
+				final String key = entry.getKey();
+				if ( CONSUMED_PROPS.contains( key ) )
+					continue;
+				if ( trackIdProp != null && trackIdProp.equals( key ) )
+					continue;
+				final GeffProperty< ? > prop = entry.getValue();
+				if ( prop.isVarlength() )
+					continue; // We do not know how to interpret it as a feature.
+				if ( prop.isMissing() )
+					continue; // Leave the feature unset, as in the XML format.
+				final DoubleSupplier value = Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) );
+				spot.putFeature( key, Double.valueOf( value.getAsDouble() ) );
 			}
 		}
 	}
