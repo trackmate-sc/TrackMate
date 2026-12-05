@@ -301,12 +301,14 @@ public class TmGeffReader implements TrackMateFileReader
 			final Map< Integer, String > savedTrackNames = new HashMap<>();
 			final boolean hasTracks = readTracks( model, visibility, savedTrackNames );
 
-			if ( hasTracks )
+			if ( hasTracks && !spotTrackIDMap.isEmpty() )
 			{
-				// Single-spot tracks: their spots are not referenced by any edge,
-				// so they are not in the connected vertex sets yet. Add them from
-				// the spot lineage (a set, so already-present spots are not added
-				// twice).
+				/*
+				 * Single-spot tracks: their spots are not referenced by any
+				 * edge, so they are not in the connected vertex sets yet. Add
+				 * them from the spot lineage (a set, so already-present spots
+				 * are not added twice).
+				 */
 				for ( final Spot spot : spotTrackIDMap.keySet() )
 				{
 					final int trackID = spotTrackIDMap.get( spot );
@@ -317,8 +319,13 @@ public class TmGeffReader implements TrackMateFileReader
 			}
 			else
 			{
-				// Foreign GEFF files: no tracks sub-file. Reconstruct the tracks
-				// from the graph connectivity instead.
+				/*
+				 * No tracks sub-file, or a sub-file whose nodes have no lineage
+				 * property: the saved track data cannot be linked to spots.
+				 * Reconstruct the tracks from the graph connectivity instead.
+				 */
+				visibility.clear();
+				savedTrackNames.clear();
 				synthesizeTracksFromGraph( model, graph, connectedVertexSet, connectedEdgeSet, visibility, savedTrackNames );
 			}
 
