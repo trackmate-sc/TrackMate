@@ -179,6 +179,46 @@ public class GeffTestDeserializationTest extends GeffTestBase
 	}
 
 	/**
+	 * Tests that a feature set on only some spots round-trips: spots without
+	 * the feature must read back without it, and not with a default 0 value.
+	 * This mirrors the XML format, where an absent feature is simply not set.
+	 */
+	@Test
+	public void testPartialFeatureSerialization() throws Exception
+	{
+		final Model model = new Model();
+		model.setPhysicalUnits( "µm", "min" );
+		for ( int i = 0; i < 3; i++ )
+		{
+			final Spot spot = new SpotBase( 10. * i, 10, 0, 2., 1., "Spot_" + i );
+			spot.putFeature( Spot.FRAME, 0. );
+			if ( i < 2 )
+				spot.putFeature( "CUSTOM_QUALITY", 10. + i );
+			model.getSpots().add( spot, 0 );
+		}
+
+		final String geffFile = new File( temporaryFolder.getRoot(), "partial-features.geff" ).getAbsolutePath();
+		final TmGeffWriter writer = new TmGeffWriter( geffFile );
+		writer.appendModel( model );
+		writer.write();
+
+		final TmGeffReader reader = new TmGeffReader( geffFile );
+		final Map< String, Spot > readBackSpots = new HashMap<>();
+		for ( final Spot s : reader.getModel().getSpots().iterable( false ) )
+			readBackSpots.put( s.getName(), s );
+
+		assertThat( readBackSpots.get( "Spot_0" ).getFeature( "CUSTOM_QUALITY" ) )
+				.as( "feature set before saving is present" )
+				.isEqualTo( 10. );
+		assertThat( readBackSpots.get( "Spot_1" ).getFeature( "CUSTOM_QUALITY" ) )
+				.as( "feature set before saving is present" )
+				.isEqualTo( 11. );
+		assertThat( readBackSpots.get( "Spot_2" ).getFeature( "CUSTOM_QUALITY" ) )
+				.as( "absent feature is not fabricated as 0" )
+				.isNull();
+	}
+
+	/**
 	 * JUnit 4 rule that creates a temporary folder that is guaranteed to exist
 	 * and be writable, and is automatically deleted after each test.
 	 */
