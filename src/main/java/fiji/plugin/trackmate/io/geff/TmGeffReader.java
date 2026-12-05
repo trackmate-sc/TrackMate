@@ -1,6 +1,5 @@
 package fiji.plugin.trackmate.io.geff;
 
-import static fiji.plugin.trackmate.Spot.FRAME;
 import static fiji.plugin.trackmate.SpotCollection.VISIBILITY;
 import static fiji.plugin.trackmate.features.edges.EdgeTargetAnalyzer.EDGE_COST;
 import static fiji.plugin.trackmate.features.edges.EdgeTargetAnalyzer.SPOT_SOURCE_ID;
@@ -28,12 +27,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -47,17 +44,12 @@ import org.litt.geff.GeffAxis;
 import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.RelatedObjects;
-import org.litt.geff.bind.Construction.EdgeConstructor;
-import org.litt.geff.bind.Construction.FromId;
-import org.litt.geff.bind.Construction.FromProperty;
-import org.litt.geff.bind.Construction.NodeConstructor;
 import org.litt.geff.bind.ElementCreator;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
-import org.litt.geff.props.Maybe;
 import org.litt.geff.props.Suppliers;
 
 import fiji.plugin.trackmate.FeatureModel;
@@ -65,10 +57,7 @@ import fiji.plugin.trackmate.Logger.StringBuilderLogger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Settings;
 import fiji.plugin.trackmate.Spot;
-import fiji.plugin.trackmate.SpotBase;
 import fiji.plugin.trackmate.SpotCollection;
-import fiji.plugin.trackmate.SpotMesh;
-import fiji.plugin.trackmate.SpotRoi;
 import fiji.plugin.trackmate.features.track.TrackLocationAnalyzer;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettings;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettingsIO;
@@ -82,10 +71,6 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.map.hash.TObjectIntHashMap;
 import ij.IJ;
 import ij.ImagePlus;
-import net.imglib2.mesh.Meshes;
-import net.imglib2.mesh.impl.nio.BufferMesh;
-import net.imglib2.mesh.impl.nio.BufferMesh.Triangles;
-import net.imglib2.mesh.impl.nio.BufferMesh.Vertices;
 import net.imglib2.type.logic.BoolType;
 import net.imglib2.type.numeric.RealType;
 import net.imglib2.type.numeric.integer.UnsignedIntType;
@@ -877,293 +862,5 @@ public class TmGeffReader implements TrackMateFileReader
 			}
 		}
 		return true;
-	}
-
-	/*
-	 * TRACK BUILDER.
-	 *
-	 * Same annotation framework as for the spots. We only bind the properties
-	 * needed to fill the visibility and name maps; the feature values are
-	 * restored in the post-processing pass of {@link #readTracks}.
-	 */
-	public static class TrackBuilder
-	{
-
-		private final Map< Integer, Boolean > visibility;
-
-		private final Map< Integer, String > savedTrackNames;
-
-		TrackBuilder( final Map< Integer, Boolean > visibility, final Map< Integer, String > savedTrackNames )
-		{
-			this.visibility = visibility;
-			this.savedTrackNames = savedTrackNames;
-		}
-
-		@NodeConstructor
-		public void addNode(
-				@FromId final long id,
-				@FromProperty( VISIBILITY ) final OptionalInt visibilityFlag,
-				@FromProperty( NAME_PROP ) final Optional< String > name )
-		{
-			final int trackID = ( int ) id;
-			// Tracks of foreign files without a visibility property are
-			// visible by default.
-			final boolean visible = !visibilityFlag.isPresent() || visibilityFlag.getAsInt() > 0;
-			visibility.put( Integer.valueOf( trackID ), Boolean.valueOf( visible ) );
-			if ( name.isPresent() )
-				savedTrackNames.put( Integer.valueOf( trackID ), name.get() );
-		}
-	}
-
-	/*
-	 * SPOT BUILDERS.
-	 *
-	 * Each builder is bound to the properties of the file by the annotation
-	 * framework: one method annotated with {@link NodeConstructor}, one
-	 * parameter per property. They only take care of instantiating the right
-	 * spot class and adding it to the collection; everything else (GEFF id
-	 * mapping, other features) is done in the post-processing pass of
-	 * {@link #readSpots}.
-	 */
-	public abstract static class AbstractSpotBuilder
-	{
-		protected final SpotCollection spots;
-
-		/** The spots created by this builder, in creation order. */
-		final List< Spot > spotList = new ArrayList<>();
-
-		AbstractSpotBuilder( final SpotCollection spots )
-		{
-			this.spots = spots;
-		}
-
-		List< Spot > spots()
-		{
-			return spotList;
-		}
-
-		/**
-		 * Returns the TrackMate spot ID to use: the one from the file when it
-		 * is present, or a fresh one from the {@link SpotBase#IDcounter}
-		 * otherwise (for foreign GEFF files without a spot-ID property).
-		 */
-		protected static int spotId( final OptionalInt trackmateId )
-		{
-			return trackmateId.isPresent()
-					? trackmateId.getAsInt()
-					: SpotBase.IDcounter.incrementAndGet();
-		}
-
-		protected void setUp(
-				final Spot spot,
-				final double x,
-				final double y,
-				final double z,
-				final int t,
-				final Maybe.MaybeDouble r,
-				final Optional< String > name )
-		{
-			spot.setPosition( x, 0 );
-			spot.setPosition( y, 1 );
-			spot.setPosition( z, 2 );
-			spot.putFeature( Spot.POSITION_X, Double.valueOf( x ) );
-			spot.putFeature( Spot.POSITION_Y, Double.valueOf( y ) );
-			spot.putFeature( Spot.POSITION_Z, Double.valueOf( z ) );
-			spot.putFeature( FRAME, Double.valueOf( t ) );
-			if ( r.isPresent() )
-				spot.putFeature( Spot.RADIUS, Double.valueOf( r.get() ) );
-			if ( name.isPresent() )
-				spot.setName( name.get() );
-			spots.add( spot, t );
-			spotList.add( spot );
-		}
-	}
-
-	public static class SpotBaseBuilder2D extends AbstractSpotBuilder
-	{
-		SpotBaseBuilder2D( final SpotCollection spots )
-		{
-			super( spots );
-		}
-
-		@NodeConstructor
-		public void addNode(
-				@FromId final long id,
-				@FromProperty( "x" ) final double x,
-				@FromProperty( "y" ) final double y,
-				@FromProperty( "t" ) final int t,
-				@FromProperty( RADIUS_PROP_NAME ) final Maybe.MaybeDouble r,
-				@FromProperty( TRACKMATE_SPOT_ID_PROP ) final OptionalInt trackmateId,
-				@FromProperty( NAME_PROP ) final Optional< String > name )
-		{
-			final SpotBase spot = new SpotBase( spotId( trackmateId ) );
-			setUp( spot, x, y, 0., t, r, name );
-		}
-	}
-
-	public static class SpotRoiBuilder2D extends AbstractSpotBuilder
-	{
-		SpotRoiBuilder2D( final SpotCollection spots )
-		{
-			super( spots );
-		}
-
-		@NodeConstructor
-		public void addNode(
-				@FromId final long id,
-				@FromProperty( "x" ) final double x,
-				@FromProperty( "y" ) final double y,
-				@FromProperty( "t" ) final int t,
-				@FromProperty( RADIUS_PROP_NAME ) final Maybe.MaybeDouble r,
-				@FromProperty( TRACKMATE_SPOT_ID_PROP ) final OptionalInt trackmateId,
-				@FromProperty( POLYGON_PROP ) final Optional< double[] > polygon,
-				@FromProperty( NAME_PROP ) final Optional< String > name )
-		{
-			final Spot spot;
-			if ( polygon.isPresent() )
-			{
-				// Polygon coordinates are relative to the spot center, as
-				// mandated by the GEFF spec — just like SpotRoi.
-				spot = buildRoi( spotId( trackmateId ), polygon.get() );
-			}
-			else
-			{
-				spot = new SpotBase( spotId( trackmateId ) );
-			}
-			setUp( spot, x, y, 0., t, r, name );
-		}
-	}
-
-	/**
-	 * The 3D spot builder: dispatches per spot between a mesh, a planar ROI
-	 * and a plain spot, based on which shape properties are present for the
-	 * spot. Both shape properties are always bound: the mapper synthesizes
-	 * them as absent when the file does not have them.
-	 */
-	public static class SpotShapeBuilder3D extends AbstractSpotBuilder
-	{
-		SpotShapeBuilder3D( final SpotCollection spots )
-		{
-			super( spots );
-		}
-
-		@NodeConstructor
-		public void addNode(
-				@FromId final long id,
-				@FromProperty( "x" ) final double x,
-				@FromProperty( "y" ) final double y,
-				@FromProperty( "z" ) final double z,
-				@FromProperty( "t" ) final int t,
-				@FromProperty( RADIUS_PROP_NAME ) final Maybe.MaybeDouble r,
-				@FromProperty( TRACKMATE_SPOT_ID_PROP ) final OptionalInt trackmateId,
-				@FromProperty( POLYGON_PROP ) final Optional< double[] > polygon,
-				@FromProperty( MESH_V_PROP ) final Optional< float[] > meshVertices,
-				@FromProperty( MESH_F_PROP ) final Optional< long[] > meshTriangles,
-				@FromProperty( NAME_PROP ) final Optional< String > name )
-		{
-			final Spot spot;
-			if ( meshVertices.isPresent() && meshTriangles.isPresent() )
-			{
-				spot = new SpotMesh( spotId( trackmateId ), buildMesh2( meshVertices.get(), meshTriangles.get() ) );
-			}
-			else if ( polygon.isPresent() )
-			{
-				spot = buildRoi( spotId( trackmateId ), polygon.get() );
-			}
-			else
-			{
-				spot = new SpotBase( spotId( trackmateId ) );
-			}
-			setUp( spot, x, y, z, t, r, name );
-		}
-	}
-
-	/**
-	 * Builds a {@link SpotRoi} from the interleaved XY polygon vertices of the
-	 * GEFF file, relative to the spot center.
-	 */
-	private static SpotRoi buildRoi( final int id, final double[] p )
-	{
-		final int nPoints = p.length / 2;
-		final double[] xp = new double[ nPoints ];
-		final double[] yp = new double[ nPoints ];
-		for ( int i = 0; i < nPoints; i++ )
-		{
-			xp[ i ] = p[ 2 * i ];
-			yp[ i ] = p[ 2 * i + 1 ];
-		}
-		return new SpotRoi( id, xp, yp );
-	}
-
-	/**
-	 * Builds a {@link BufferMesh} from the interleaved vertex coordinates and
-	 * flattened triangle indices, as stored in the GEFF file.
-	 */
-	private static BufferMesh buildMesh2( final float[] v, final long[] f )
-	{
-		final int nVertices = v.length / 3;
-		final int nTriangles = f.length / 3;
-		final BufferMesh tmp = new BufferMesh( nVertices, nTriangles );
-
-		final Vertices vertices = tmp.vertices();
-		for ( int i = 0; i < nVertices; i++ )
-			vertices.addf( v[ 3 * i ], v[ 3 * i + 1 ], v[ 3 * i + 2 ] );
-
-		final Triangles triangles = tmp.triangles();
-		for ( int i = 0; i < nTriangles; i++ )
-			triangles.add( ( int ) f[ 3 * i ], ( int ) f[ 3 * i + 1 ], ( int ) f[ 3 * i + 2 ], 0f, 0f, 0f );
-
-		final BufferMesh mesh = new BufferMesh( tmp.vertices().size(), tmp.triangles().size() );
-		Meshes.calculateNormals( tmp, mesh );
-		return mesh;
-	}
-
-	/*
-	 * EDGE BUILDER.
-	 *
-	 * Same annotation framework as for the spots, but with the
-	 * {@link EdgeConstructor} annotation, picked automatically by
-	 * {@link ElementCreator} because the properties have the EDGE element
-	 * type. The edge id is the fixed-length pair of GEFF node ids (source
-	 * first), bound as a {@code long[]} array.
-	 */
-
-	public static class EdgeBuilder
-	{
-
-		private final TIntObjectMap< Spot > spotIdMap;
-
-		private final SimpleWeightedGraph< Spot, DefaultWeightedEdge > graph;
-
-		/** The edges created by this builder, in creation order. */
-		final List< DefaultWeightedEdge > edgeList = new ArrayList<>();
-
-		EdgeBuilder( final TIntObjectMap< Spot > spotIdMap, final SimpleWeightedGraph< Spot, DefaultWeightedEdge > graph )
-		{
-			this.spotIdMap = spotIdMap;
-			this.graph = graph;
-		}
-
-		List< DefaultWeightedEdge > edgeList()
-		{
-			return edgeList;
-		}
-
-		@EdgeConstructor
-		public void addEdge( @FromId final long[] ids )
-		{
-			final Spot source = spotIdMap.get( ( int ) ids[ 0 ] );
-			final Spot target = spotIdMap.get( ( int ) ids[ 1 ] );
-			if ( source == null || target == null )
-				throw new IllegalStateException( "Edge refers to unknown GEFF node ids: [" + ids[ 0 ] + ", " + ids[ 1 ] + "]." );
-			graph.addVertex( source );
-			graph.addVertex( target );
-			/*
-			 * The graph rejects parallel edges and self-loops; the null entry
-			 * is skipped in the post-processing pass. We will need to add
-			 * something to the list to keep it aligned with the read elements.
-			 */
-			edgeList.add( source.equals( target ) ? null : graph.addEdge( source, target ) );
-		}
 	}
 }
