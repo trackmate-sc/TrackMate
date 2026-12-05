@@ -455,16 +455,19 @@ public class TmGeffWriter
 		trackWriter.id( trackIdAccessor, "<u8" );
 
 		// Core properties: time (track start) and position (track
-		// location), with the GEFF conventional names.
-		final ToNullableIntFunction< Integer > tAccessor = id -> ( int ) fm.getTrackFeature( id, TRACK_START ).doubleValue();
+		// location), with the GEFF conventional names. Possibly missing.
+		final ToNullableIntFunction< Integer > tAccessor = id -> {
+			final Double v = fm.getTrackFeature( id, TRACK_START );
+			return ( v == null ) ? null : Integer.valueOf( v.intValue() );
+		};
 		trackWriter.add( "t", tAccessor );
-		final ToNullableDoubleFunction< Integer > xAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.X_LOCATION ).doubleValue();
+		final ToNullableDoubleFunction< Integer > xAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.X_LOCATION );
 		trackWriter.add( "x", xAccessor );
-		final ToNullableDoubleFunction< Integer > yAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Y_LOCATION ).doubleValue();
+		final ToNullableDoubleFunction< Integer > yAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Y_LOCATION );
 		trackWriter.add( "y", yAccessor );
 		if ( !is2D )
 		{
-			final ToNullableDoubleFunction< Integer > zAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Z_LOCATION ).doubleValue();
+			final ToNullableDoubleFunction< Integer > zAccessor = id -> fm.getTrackFeature( id, TrackLocationAnalyzer.Z_LOCATION );
 			trackWriter.add( "z", zAccessor );
 		}
 
