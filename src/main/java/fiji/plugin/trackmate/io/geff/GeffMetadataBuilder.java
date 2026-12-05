@@ -57,15 +57,15 @@ final class GeffMetadataBuilder
 			final GeffMetadata metadata,
 			final Model model,
 			final boolean is2D,
-			final TmGeffWriter.SpotsReport spotsReport,
-			final TmGeffWriter.EdgesReport edgesReport,
-			final TmGeffWriter.TracksReport tracksReport )
+			final SpotPropertiesWriter spots,
+			final EdgePropertiesWriter edges,
+			final TrackPropertiesWriter tracks )
 	{
 		final FeatureModel fm = model.getFeatureModel();
 		final String spaceUnits = model.getSpaceUnits();
 		final String timeUnits = model.getTimeUnits();
-		final boolean hasRoi = spotsReport.hasRoi();
-		final boolean hasMesh = spotsReport.hasMesh();
+		final boolean hasRoi = spots.hasRoi;
+		final boolean hasMesh = spots.hasMesh;
 
 		metadata.setGeffAxes( axes( model, TrackMateObject.SPOTS, is2D, FRAME,
 				is2D ? new String[] { POSITION_X, POSITION_Y } : new String[] { POSITION_X, POSITION_Y, POSITION_Z } ) );
@@ -81,19 +81,19 @@ final class GeffMetadataBuilder
 			nodePropsMetadata.put( "z", new PropMetadata( "z", "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( POSITION_Z ), null ) );
 		nodePropsMetadata.put( RADIUS_PROP_NAME, new PropMetadata( RADIUS_PROP_NAME, "float64", false, spaceUnits, Spot.FEATURE_NAMES.get( RADIUS ), "The radius of the spot" ) );
 		nodePropsMetadata.put( TRACKMATE_SPOT_ID_PROP, new PropMetadata( TRACKMATE_SPOT_ID_PROP, "uint32", false, null, "TrackMate ID", "The TrackMate internal ID of spots" ) );
-		if ( spotsReport.hasNames() )
+		if ( spots.hasNames )
 			nodePropsMetadata.put( NAME_PROP, new PropMetadata( NAME_PROP, "str", false, null, "Spot name", "The name of the spot" ) );
 
 		// Track ID, mapped to the GEFF 'lineage' track node prop. Only when
 		// the model has tracks (the property would consist of only missing
 		// values otherwise).
-		if ( tracksReport.hasTracks() )
+		if ( tracks.hasTracks() )
 		{
 			nodePropsMetadata.put( TRACK_ID, new PropMetadata( TRACK_ID, "uint32", false, null, "Track ID", "The TrackMate track ID of the spot" ) );
 			metadata.setTrackNodeProps( Map.of( "lineage", TRACK_ID ) );
 		}
 
-		for ( final String feature : spotsReport.featureKeys() )
+		for ( final String feature : spots.featureKeys )
 		{
 			if ( SKIP_PROPS.contains( feature ) )
 				continue;
@@ -114,7 +114,7 @@ final class GeffMetadataBuilder
 
 		// Edge properties metadata.
 		final Map< String, PropMetadata > edgePropsMetadata = new LinkedHashMap<>();
-		for ( final String feature : edgesReport.featureKeys() )
+		for ( final String feature : edges.featureKeys )
 			edgePropsMetadata.put( feature, propFor( feature, fm.getEdgeFeatureIsInt(), fm.getEdgeFeatureDimensions(), fm.getEdgeFeatureNames(), spaceUnits, timeUnits ) );
 		metadata.setEdgePropsMetadata( edgePropsMetadata );
 
