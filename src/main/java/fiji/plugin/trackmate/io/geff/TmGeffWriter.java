@@ -101,7 +101,7 @@ public class TmGeffWriter
 	private GeffMetadata trackMetadata;
 
 	/** The chunk size to use when writing the GEFF file. */
-	private int chunkSize = 8 * 1024; // 8 kiB;
+	private final int chunkSize;
 
 	/**
 	 * The compression to use for writing the Zarr. Zstandard is used because
@@ -110,7 +110,7 @@ public class TmGeffWriter
 	 * by n5-zarr contains an n5-specific parameter ("nthreads") that
 	 * zarr-python rejects.
 	 */
-	private Compression compression = new ZstandardCompression();
+	private final Compression compression = new ZstandardCompression();
 
 	/**
 	 * Creates a new writer that will write a GEFF file to the specified path (a
@@ -121,7 +121,21 @@ public class TmGeffWriter
 	 */
 	public TmGeffWriter( final String zarrPath )
 	{
+		this( zarrPath, 8 * 1024 ); // 8 kiB
+	}
+
+	/**
+	 * Creates a new writer with the specified chunk size.
+	 *
+	 * @param zarrPath
+	 *            the path to the GEFF file (a Zarr container).
+	 * @param chunkSize
+	 *            the chunk size to use when writing the GEFF file.
+	 */
+	TmGeffWriter( final String zarrPath, final int chunkSize )
+	{
 		this.geffPath = zarrPath;
+		this.chunkSize = chunkSize;
 		this.metadata = new GeffMetadata( GEFF_VERSION, true );
 		this.trackmateInfo = new HashMap<>();
 		metadata.setExtra( Map.of( "trackmate", trackmateInfo ) );
@@ -264,32 +278,5 @@ public class TmGeffWriter
 			}
 			GeffMetadata.writeToZarr( trackMetadata, trackGeffPath );
 		}
-	}
-
-
-	public int getChunkSize()
-	{
-		return chunkSize;
-	}
-
-	public void setChunkSize( final int chunkSize )
-	{
-		this.chunkSize = chunkSize;
-	}
-
-	/**
-	 * Sets the compression to use to write the GEFF file.
-	 *
-	 * @param compression
-	 *            the compression to use.
-	 */
-	public void setCompression( final Compression compression )
-	{
-		this.compression = compression;
-	}
-
-	public Compression getCompression()
-	{
-		return compression;
 	}
 }

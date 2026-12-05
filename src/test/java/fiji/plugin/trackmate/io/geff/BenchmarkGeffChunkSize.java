@@ -41,8 +41,7 @@ public class BenchmarkGeffChunkSize
 
 		for ( final int chunkSize : chunkSizes )
 		{
-			final TmGeffWriter writer = new TmGeffWriter( savePath );
-			writer.setChunkSize( chunkSize );
+			final TmGeffWriter writer = new TmGeffWriter( savePath, chunkSize );
 
 			// Delete previous GEFF
 			FileUtils.deleteDirectory( new File( savePath ) );
