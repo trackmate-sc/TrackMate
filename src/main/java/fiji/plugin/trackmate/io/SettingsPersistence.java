@@ -93,9 +93,12 @@ public class SettingsPersistence
 		{
 			writer.write();
 		}
-		catch ( final IOException e )
+		catch ( final Exception e )
 		{
+			// The last-used settings are an autosave; never let a failure
+			// escape into the wizard.
 			logger.error( "Problem writing to the last used settings file at " + lastSettingsFile + ".\n" );
+			e.printStackTrace();
 		}
 	}
 

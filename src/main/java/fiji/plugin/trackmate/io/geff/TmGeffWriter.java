@@ -19,6 +19,7 @@ import static fiji.plugin.trackmate.io.xml.TmXmlKeys.PLUGIN_VERSION_ATTRIBUTE_NA
 import java.io.IOException;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -604,10 +605,24 @@ public class TmGeffWriter
 	{
 		// TODO: log?
 
-		// Delete if file exists.
-		IOUtils.deleteRecursively( Paths.get( geffPath ) );
+		// Write to a temporary store first, so that a failed write leaves
+		// the previous file untouched.
+		final Path path = Paths.get( geffPath );
+		final Path tmp = path.resolveSibling( path.getFileName().toString() + ".tmp" );
+		IOUtils.deleteRecursively( tmp );
+		writeStore( tmp.toString() );
 
-		try (final N5Writer n5 = IoUtils.createZarrWriter( geffPath ))
+		IOUtils.deleteRecursively( path );
+		Files.move( tmp, path );
+	}
+
+	/**
+	 * Writes the whole GEFF store (properties, metadata, track sub-file) to
+	 * the specified path.
+	 */
+	private void writeStore( final String path ) throws IOException
+	{
+		try (final N5Writer n5 = IoUtils.createZarrWriter( path ))
 		{
 			if ( spotWriter != null )
 				spotWriter.write( n5, compression, chunkSize );
@@ -616,12 +631,12 @@ public class TmGeffWriter
 		}
 
 		// Metadata.
-		GeffMetadata.writeToZarr( metadata, geffPath );
+		GeffMetadata.writeToZarr( metadata, path );
 
 		// Track sub-GEFF file (geffception), one node per track.
 		if ( trackWriter != null )
 		{
-			final String trackGeffPath = Paths.get( geffPath, TRACK_GEFF_NAME ).toString();
+			final String trackGeffPath = Paths.get( path, TRACK_GEFF_NAME ).toString();
 			try (final N5Writer trackN5 = IoUtils.createZarrWriter( trackGeffPath ))
 			{
 				trackWriter.write( trackN5, compression, chunkSize );
