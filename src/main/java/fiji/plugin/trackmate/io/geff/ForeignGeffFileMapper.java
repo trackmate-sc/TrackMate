@@ -23,6 +23,7 @@ import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Maybe;
 
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.io.geff.heuristics.AxisIdentifierHeuristic;
 import fiji.plugin.trackmate.io.geff.heuristics.RadiusIdentifierHeuristic;
 
@@ -108,13 +109,16 @@ public final class ForeignGeffFileMapper
 	 * @param is2D
 	 *            whether the model is 2D, as determined from the metadata
 	 *            axes.
+	 * @param logger
+	 *            the logger to report each mapping and synthesis to.
 	 * @throws GeffException
 	 *             if a spatial axis cannot be identified.
 	 */
 	public static void mapCoreSpotProps(
 			final GeffProperties props,
 			final GeffMetadata metadata,
-			final boolean is2D ) throws GeffException
+			final boolean is2D,
+			final Logger logger ) throws GeffException
 	{
 		final GeffDisplayHints hints = metadata.getDisplayHints();
 
@@ -135,9 +139,15 @@ public final class ForeignGeffFileMapper
 						}
 			}
 			if ( t != null )
+			{
 				props.rename( t, "t" );
+				logger.log( "Property '" + t + "' read as the spot time.\n" );
+			}
 			else
+			{
 				props.put( constantIntProperty( "t", 0, props.numElements() ) );
+				logger.error( "No time property in the file: all spots are set in frame 0.\n" );
+			}
 		}
 
 		// --- Spatial axes. ---
@@ -156,17 +166,17 @@ public final class ForeignGeffFileMapper
 
 		if ( hints != null )
 		{
-			mapSpatialAxis( props, 'x', hints.getDisplayHorizontal(), identified );
-			mapSpatialAxis( props, 'y', hints.getDisplayVertical(), identified );
+			mapSpatialAxis( props, 'x', hints.getDisplayHorizontal(), identified, logger );
+			mapSpatialAxis( props, 'y', hints.getDisplayVertical(), identified, logger );
 			if ( !is2D )
-				mapSpatialAxis( props, 'z', hints.getDisplayDepth(), identified );
+				mapSpatialAxis( props, 'z', hints.getDisplayDepth(), identified, logger );
 		}
 		else
 		{
-			mapSpatialAxis( props, 'x', null, identified );
-			mapSpatialAxis( props, 'y', null, identified );
+			mapSpatialAxis( props, 'x', null, identified, logger );
+			mapSpatialAxis( props, 'y', null, identified, logger );
 			if ( !is2D )
-				mapSpatialAxis( props, 'z', null, identified );
+				mapSpatialAxis( props, 'z', null, identified, logger );
 		}
 
 		for ( final String required : new String[] { "x", "y" } )
@@ -181,14 +191,24 @@ public final class ForeignGeffFileMapper
 		{
 			final String sphere = metadata.getSphere();
 			if ( sphere != null && props.properties().containsKey( sphere ) )
+			{
 				props.rename( sphere, RADIUS_PROP_NAME );
+				logger.log( "Property '" + sphere + "' read as the spot radius.\n" );
+			}
 			else
 			{
 				final String identifiedRadius = RadiusIdentifierHeuristic.identify( props.properties().keySet() );
 				if ( identifiedRadius != null )
+				{
 					props.rename( identifiedRadius, RADIUS_PROP_NAME );
+					logger.log( "Property '" + identifiedRadius + "' read as the spot radius.\n" );
+				}
 				else
+				{
 					props.put( constantRadiusProperty( props.numElements() ) );
+					logger.error( "No radius property in the file: spots are given the default radius of "
+							+ DEFAULT_SPOT_RADIUS + " " + "(in the model space units).\n" );
+				}
 			}
 		}
 
@@ -196,12 +216,18 @@ public final class ForeignGeffFileMapper
 		// Synthesized as absent: the spots will get fresh IDs from the
 		// SpotBase.IDcounter.
 		if ( !props.properties().containsKey( TRACKMATE_SPOT_ID_PROP ) )
+		{
 			props.put( missingIntProperty( TRACKMATE_SPOT_ID_PROP, props.numElements() ) );
+			logger.log( "No spot ID property in the file: spots get fresh TrackMate IDs.\n" );
+		}
 
 		// --- Name. ---
 		// Synthesized as absent: the spots will keep their default name.
 		if ( !props.properties().containsKey( NAME_PROP ) )
+		{
 			props.put( missingStringProperty( NAME_PROP, props.numElements() ) );
+			logger.log( "No name property in the file: spots keep their default names.\n" );
+		}
 
 		// --- Shapes. ---
 		// Synthesized as absent: in 3D, the shape builder binds all shape
@@ -228,7 +254,8 @@ public final class ForeignGeffFileMapper
 			final GeffProperties props,
 			final char axis,
 			final String hint,
-			final Map< Character, String > identified )
+			final Map< Character, String > identified,
+			final Logger logger )
 	{
 		final String canonical = String.valueOf( axis );
 		if ( props.properties().containsKey( canonical ) )
@@ -236,11 +263,15 @@ public final class ForeignGeffFileMapper
 		if ( hint != null && props.properties().containsKey( hint ) )
 		{
 			props.rename( hint, canonical );
+			logger.log( "Property '" + hint + "' read as the spot " + axis + " axis.\n" );
 			return;
 		}
 		final String viaHeuristic = identified.get( Character.valueOf( axis ) );
 		if ( viaHeuristic != null && props.properties().containsKey( viaHeuristic ) )
+		{
 			props.rename( viaHeuristic, canonical );
+			logger.log( "Property '" + viaHeuristic + "' read as the spot " + axis + " axis.\n" );
+		}
 	}
 
 	/**

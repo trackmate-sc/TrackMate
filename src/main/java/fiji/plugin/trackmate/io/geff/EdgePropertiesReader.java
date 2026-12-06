@@ -77,6 +77,9 @@ final class EdgePropertiesReader
 				return;
 
 			final GeffProperties edgeProps = PropertyReader.loadProperties( n5, ElementType.EDGE );
+			logger.log( "Reading " + edgeProps.numElements() + " edges.\n" );
+			if ( is2D )
+				logger.log( "2D file: the edge Z-location feature is set to 0.\n" );
 			reportProps( logger, "edge", edgeProps, EDGE_ROLES );
 
 			// Build the edges with the annotation framework.

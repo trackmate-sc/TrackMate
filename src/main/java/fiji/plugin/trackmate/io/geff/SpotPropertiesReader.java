@@ -98,7 +98,9 @@ final class SpotPropertiesReader
 		 * sensible defaults. See {@link
 		 * ForeignGeffFileMapper#mapCoreSpotProps(GeffProperties, boolean)}.
 		 */
-		ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D );
+		ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D, logger );
+
+		logger.log( "Reading " + props.numElements() + " spots.\n" );
 
 		final String trackIdProp = metadata.getTrackNodeProps() == null
 				? null

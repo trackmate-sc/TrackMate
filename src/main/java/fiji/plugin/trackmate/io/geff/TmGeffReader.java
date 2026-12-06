@@ -171,18 +171,27 @@ public class TmGeffReader implements TrackMateFileReader
 
 		final RelatedObjects relatedObjects = metadata.getRelatedObjects();
 		if ( null == relatedObjects )
+		{
+			logger.log( "No image related-object in the GEFF file.\n" );
 			return null;
+		}
 
 		final List< String > imagePaths = relatedObjects.getImagePaths();
 		for ( final String imagePath : imagePaths )
 		{
 			final File imageFile = Paths.get( geffPath ).getParent().resolve( imagePath ).toFile();
 			if ( !imageFile.exists() || !imageFile.canRead() )
+			{
+				logger.error( "Referenced image file missing or unreadable: " + imageFile + ".\n" );
 				continue;
+			}
 
 			final ImagePlus imp = IJ.openImage( imageFile.getAbsolutePath() );
 			if ( null == imp )
+			{
+				logger.error( "Could not open image file: " + imageFile + ".\n" );
 				continue;
+			}
 			return imp;
 		}
 		return null;
@@ -276,6 +285,7 @@ public class TmGeffReader implements TrackMateFileReader
 				 * property: the saved track data cannot be linked to spots.
 				 * Reconstruct the tracks from the graph connectivity instead.
 				 */
+				logger.log( "No track lineage in the file: reconstructing tracks from graph connectivity.\n" );
 				tracks.visibility.clear();
 				tracks.savedTrackNames.clear();
 				TrackPropertiesReader.synthesizeTracksFromGraph( model, edges.graph, edges.connectedVertexSet, edges.connectedEdgeSet, tracks.visibility, tracks.savedTrackNames );
@@ -286,6 +296,10 @@ public class TmGeffReader implements TrackMateFileReader
 
 			// Feature declarations, from the TrackMate extra metadata.
 			readFeatureDeclarations( model );
+
+			logger.log( "Read " + model.getSpots().getNSpots( false ) + " spots, "
+					+ model.getTrackModel().edgeSet().size() + " edges, "
+					+ model.getTrackModel().nTracks( false ) + " tracks.\n" );
 
 			return model;
 		}
@@ -349,6 +363,8 @@ public class TmGeffReader implements TrackMateFileReader
 			// No declared axes: infer the space dimension from the literal
 			// axis names, which the mapper accepts as-is.
 			spaceDim = props.properties().containsKey( "z" ) ? 3 : 2;
+			errorLogger.error( "No axes declared in the GEFF metadata: inferring "
+					+ spaceDim + "D from the node property names.\n" );
 		}
 		else for ( final GeffAxis axis : axes )
 		{
