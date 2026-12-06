@@ -84,7 +84,7 @@ final class TrackPropertiesReader
 	/** Whether the tracks sub-file exists and was read. */
 	final boolean hasTracks;
 
-	TrackPropertiesReader( final String geffPath, final Model model, final Logger logger ) throws IOException, GeffException
+	TrackPropertiesReader( final String geffPath, final Model model, final Logger logger, final boolean isForeign ) throws IOException, GeffException
 	{
 		final Path trackGeffPath = Paths.get( geffPath, TRACK_GEFF_NAME );
 		if ( !Files.exists( trackGeffPath ) )
@@ -97,7 +97,7 @@ final class TrackPropertiesReader
 		try (final N5Reader n5 = IoUtils.openZarrReader( trackGeffPath.toString() ))
 		{
 			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
-			reportProps( logger, "track", props, TRACK_ROLES );
+			reportProps( logger, "track", props, TRACK_ROLES, isForeign );
 
 			/*
 			 * The tracks sub-file is normally written by TrackMate, but be

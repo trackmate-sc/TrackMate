@@ -242,17 +242,24 @@ public class TmGeffReader implements TrackMateFileReader
 				props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			}
 
+			// Foreign files: those without the TrackMate extra metadata. Their
+			// properties are mapped heuristically, so everything done to them
+			// is reported.
+			final boolean isForeign = ForeignGeffFileMapper.trackmateMetadata( metadata ) == null;
+			if ( isForeign )
+				logger.log( "Foreign GEFF file: TrackMate-specific metadata not found; mapping its properties heuristically.\n" );
+
 			// Units
 			final boolean is2D = readUnits( model, props );
 
 			// Spots
-			final SpotPropertiesReader spots = new SpotPropertiesReader( props, metadata, is2D, model.getSpots(), logger );
+			final SpotPropertiesReader spots = new SpotPropertiesReader( props, metadata, is2D, model.getSpots(), logger, isForeign );
 
 			// Edges: build the graph and, when the spot lineage is known, the
 			// track membership maps. The graph is not wired into the model yet:
 			// TrackModel.from() also needs the track visibility and names, which
 			// are read from the tracks sub-file afterwards.
-			final EdgePropertiesReader edges = new EdgePropertiesReader( geffPath, model, is2D, spots.spotIdMap, spots.spotTrackIDMap, logger );
+			final EdgePropertiesReader edges = new EdgePropertiesReader( geffPath, model, is2D, spots.spotIdMap, spots.spotTrackIDMap, logger, isForeign );
 
 			// Add all spots as vertices in the graph.
 			for ( final Spot spot : model.getSpots().iterable( false ) )
@@ -260,7 +267,7 @@ public class TmGeffReader implements TrackMateFileReader
 
 			// Tracks sub-file: track visibility, names and feature values. It is
 			// absent when the model has no tracks.
-			final TrackPropertiesReader tracks = new TrackPropertiesReader( geffPath, model, logger );
+			final TrackPropertiesReader tracks = new TrackPropertiesReader( geffPath, model, logger, isForeign );
 
 			if ( tracks.hasTracks && !spots.spotTrackIDMap.isEmpty() )
 			{

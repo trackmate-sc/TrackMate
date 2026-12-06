@@ -68,7 +68,8 @@ final class EdgePropertiesReader
 			final boolean is2D,
 			final TIntObjectMap< Spot > spotIdMap,
 			final TObjectIntMap< Spot > spotTrackIDMap,
-			final Logger logger ) throws IOException, GeffException
+			final Logger logger,
+			final boolean isForeign ) throws IOException, GeffException
 	{
 		try (final N5Reader n5 = IoUtils.openZarrReader( geffPath ))
 		{
@@ -77,10 +78,9 @@ final class EdgePropertiesReader
 				return;
 
 			final GeffProperties edgeProps = PropertyReader.loadProperties( n5, ElementType.EDGE );
-			logger.log( "Reading " + edgeProps.numElements() + " edges.\n" );
-			if ( is2D )
+			if ( isForeign && is2D )
 				logger.log( "2D file: the edge Z-location feature is set to 0.\n" );
-			reportProps( logger, "edge", edgeProps, EDGE_ROLES );
+			reportProps( logger, "edge", edgeProps, EDGE_ROLES, isForeign );
 
 			// Build the edges with the annotation framework.
 			final EdgeBuilder builder = new EdgeBuilder( spotIdMap, graph );

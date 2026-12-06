@@ -88,7 +88,8 @@ final class SpotPropertiesReader
 			final GeffMetadata metadata,
 			final boolean is2D,
 			final SpotCollection spots,
-			final Logger logger ) throws GeffException
+			final Logger logger,
+			final boolean isForeign ) throws GeffException
 	{
 		/*
 		 * Map the properties of the file to the TrackMate-canonical names the
@@ -98,9 +99,7 @@ final class SpotPropertiesReader
 		 * sensible defaults. See {@link
 		 * ForeignGeffFileMapper#mapCoreSpotProps(GeffProperties, boolean)}.
 		 */
-		ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D, logger );
-
-		logger.log( "Reading " + props.numElements() + " spots.\n" );
+		ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D, logger, isForeign );
 
 		final String trackIdProp = metadata.getTrackNodeProps() == null
 				? null
@@ -109,7 +108,7 @@ final class SpotPropertiesReader
 		final Map< String, String > roles = new HashMap<>( SPOT_ROLES );
 		if ( trackIdProp != null )
 			roles.put( trackIdProp, "read as the spot track id (lineage)" );
-		reportProps( logger, "spot", props, roles );
+		reportProps( logger, "spot", props, roles, isForeign );
 
 		final boolean hasPolygons = props.properties().containsKey( POLYGON_PROP );
 
@@ -202,32 +201,35 @@ final class SpotPropertiesReader
 	 * the role they play (from the specified map), the others classified by
 	 * type as features to import or skipped properties. The
 	 * <code>objectName</code> is used in the messages ("spot", "edge",
-	 * "track").
+	 * "track"). The informative messages are only logged for foreign files;
+	 * for TrackMate files the routine report is omitted and only the error
+	 * ones (var-length and string properties) are shown.
 	 */
 	static void reportProps(
 			final Logger logger,
 			final String objectName,
 			final GeffProperties props,
-			final Map< String, String > roles )
+			final Map< String, String > roles,
+			final boolean isForeign )
 	{
 		for ( final Map.Entry< String, GeffProperty< ? > > entry : props.properties().entrySet() )
 		{
 			final String key = entry.getKey();
+			final GeffProperty< ? > prop = entry.getValue();
 			final String role = roles.get( key );
 			if ( role != null )
 			{
-				logger.log( "Property '" + key + "' " + role + ".\n" );
+				if ( isForeign )
+					logger.log( "Property '" + key + "' " + role + ".\n" );
 				continue;
 			}
-			final GeffProperty< ? > prop = entry.getValue();
 			if ( prop.isVarlength() )
 				logger.error( "Property '" + key + "' is var-length: not imported as a " + objectName + " feature.\n" );
-			else if ( prop.type() instanceof BoolType )
-				logger.log( "Property '" + key + "' imported as " + objectName + " feature (0/1).\n" );
-			else if ( prop.type() instanceof RealType )
-				logger.log( "Property '" + key + "' imported as " + objectName + " feature.\n" );
-			else
+			else if ( !( prop.type() instanceof BoolType ) && !( prop.type() instanceof RealType ) )
 				logger.error( "Property '" + key + "' is a string: not imported as a " + objectName + " feature.\n" );
+			else if ( isForeign )
+				logger.log( "Property '" + key + "' imported as " + objectName + " feature"
+						+ ( prop.type() instanceof BoolType ? " (0/1)" : "" ) + ".\n" );
 		}
 	}
 

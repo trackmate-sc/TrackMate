@@ -17,7 +17,6 @@ import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.ToLongFunction;
 
@@ -28,7 +27,6 @@ import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
 import org.litt.geff.props.Maybe;
 
 import fiji.plugin.trackmate.FeatureModel;
-import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.SpotCollection;
@@ -64,7 +62,7 @@ final class SpotPropertiesWriter
 
 	final boolean hasNames;
 
-	SpotPropertiesWriter( final Model model, final boolean is2D, final Logger logger )
+	SpotPropertiesWriter( final Model model, final boolean is2D )
 	{
 		final SpotCollection spots = model.getSpots();
 		final FeatureModel fm = model.getFeatureModel();
@@ -77,7 +75,6 @@ final class SpotPropertiesWriter
 		 */
 		final List< Spot > spotList = new ArrayList<>();
 		spots.iterable( false ).forEach( spotList::add );
-		logger.log( "Writing " + spotList.size() + " spots.\n" );
 		final TObjectIntMap< Spot > spotToId = new TObjectIntHashMap<>();
 		for ( int i = 0; i < spotList.size(); i++ )
 			spotToId.put( spotList.get( i ), i );
@@ -178,41 +175,6 @@ final class SpotPropertiesWriter
 		this.hasRoi = hasRoi;
 		this.hasMesh = hasMesh;
 		this.hasNames = hasSpotNames;
-
-		// Report.
-		logger.log( "Node properties: t, x, y"
-				+ ( is2D ? "" : ", z" )
-				+ ", radius, trackmate_spot_id"
-				+ ( hasSpotNames ? ", name" : "" )
-				+ ( hasTracks ? ", track id (lineage)" : "" )
-				+ ".\n" );
-		if ( hasRoi )
-			logger.log( "Shape: polygon.\n" );
-		if ( hasMesh )
-			logger.log( "Shape: mesh.\n" );
-		reportProps( logger, "spot", spotFeatureKeys, fm.getSpotFeatureIsInt(), SKIP_PROPS );
-	}
-
-	/**
-	 * Logs what is written for each feature in the specified set, skipping the
-	 * ones in the skip set (they are rewritten as core properties): int or
-	 * double property per the isInt map.
-	 */
-	static void reportProps(
-			final Logger logger,
-			final String objectName,
-			final Set< String > featureKeys,
-			final Map< String, Boolean > isInt,
-			final Set< String > skip )
-	{
-		for ( final String feature : featureKeys )
-		{
-			if ( skip.contains( feature ) )
-				continue;
-			final boolean isIntFeature = isInt.getOrDefault( feature, Boolean.FALSE ).booleanValue();
-			logger.log( "Feature '" + feature + "' written as "
-					+ ( isIntFeature ? "an int" : "a double" ) + " " + objectName + " property.\n" );
-		}
 	}
 
 	/*

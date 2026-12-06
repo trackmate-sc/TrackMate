@@ -111,6 +111,10 @@ public final class ForeignGeffFileMapper
 	 *            axes.
 	 * @param logger
 	 *            the logger to report each mapping and synthesis to.
+	 * @param isForeign
+	 *            whether the file is a foreign one. The notice for the
+	 *            missing name property is only logged then: the TrackMate
+	 *            writer itself omits it when no spot has a custom name.
 	 * @throws GeffException
 	 *             if a spatial axis cannot be identified.
 	 */
@@ -118,7 +122,8 @@ public final class ForeignGeffFileMapper
 			final GeffProperties props,
 			final GeffMetadata metadata,
 			final boolean is2D,
-			final Logger logger ) throws GeffException
+			final Logger logger,
+			final boolean isForeign ) throws GeffException
 	{
 		final GeffDisplayHints hints = metadata.getDisplayHints();
 
@@ -222,11 +227,14 @@ public final class ForeignGeffFileMapper
 		}
 
 		// --- Name. ---
-		// Synthesized as absent: the spots will keep their default name.
+		// Synthesized as absent: the spots will keep their default name. The
+		// TrackMate writer omits this property when no spot has a custom name,
+		// so the notice is only logged for foreign files.
 		if ( !props.properties().containsKey( NAME_PROP ) )
 		{
 			props.put( missingStringProperty( NAME_PROP, props.numElements() ) );
-			logger.log( "No name property in the file: spots keep their default names.\n" );
+			if ( isForeign )
+				logger.log( "No name property in the file: spots keep their default names.\n" );
 		}
 
 		// --- Shapes. ---

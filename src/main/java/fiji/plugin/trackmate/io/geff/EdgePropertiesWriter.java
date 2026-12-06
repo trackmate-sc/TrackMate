@@ -18,7 +18,6 @@ import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
 
 import fiji.plugin.trackmate.FeatureModel;
-import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.TrackModel;
@@ -48,7 +47,7 @@ final class EdgePropertiesWriter
 	 * membership: track membership is conveyed by the TRACK_ID lineage node
 	 * property written by {@link SpotPropertiesWriter}.
 	 */
-	EdgePropertiesWriter( final Model model, final boolean is2D, final TObjectIntMap< Spot > spotToId, final Logger logger )
+	EdgePropertiesWriter( final Model model, final boolean is2D, final TObjectIntMap< Spot > spotToId )
 	{
 		final FeatureModel fm = model.getFeatureModel();
 		final TrackModel trackModel = model.getTrackModel();
@@ -61,7 +60,6 @@ final class EdgePropertiesWriter
 		}
 
 		final List< DefaultWeightedEdge > edgeList = new ArrayList<>( trackModel.edgeSet() );
-		logger.log( "Writing " + edgeList.size() + " edges.\n" );
 
 		/*
 		 * Determine the edge features that have an actual value in at least one
@@ -115,12 +113,6 @@ final class EdgePropertiesWriter
 
 		this.writer = edgeWriter;
 		this.featureKeys = edgeFeatureKeys;
-
-		// Report.
-		logger.log( "The edge ids are written as the source-target spot id pair.\n" );
-		if ( is2D )
-			logger.log( "2D: the edge Z-location feature is not written.\n" );
-		SpotPropertiesWriter.reportProps( logger, "edge", edgeFeatureKeys, fm.getEdgeFeatureIsInt(), Set.of() );
 	}
 
 	private static Integer edgeFeatureAsInt( final DefaultWeightedEdge edge, final String feature, final FeatureModel fm )
