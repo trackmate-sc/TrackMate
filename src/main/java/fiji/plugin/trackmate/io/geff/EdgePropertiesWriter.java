@@ -115,6 +115,12 @@ final class EdgePropertiesWriter
 
 		this.writer = edgeWriter;
 		this.featureKeys = edgeFeatureKeys;
+
+		// Report.
+		logger.log( "The edge ids are written as the source-target spot id pair.\n" );
+		if ( is2D )
+			logger.log( "2D: the edge Z-location feature is not written.\n" );
+		SpotPropertiesWriter.reportProps( logger, "edge", edgeFeatureKeys, fm.getEdgeFeatureIsInt(), Set.of() );
 	}
 
 	private static Integer edgeFeatureAsInt( final DefaultWeightedEdge edge, final String feature, final FeatureModel fm )

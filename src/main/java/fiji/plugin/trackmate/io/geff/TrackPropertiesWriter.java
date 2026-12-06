@@ -150,6 +150,13 @@ final class TrackPropertiesWriter
 		this.writer = trackWriter;
 		this.featureKeys = trackFeatureKeys;
 		this.hasTrackRadius = hasTrackRadius;
+
+		// Report.
+		logger.log( "Node properties: t, x, y"
+				+ ( is2D ? "" : ", z" )
+				+ ( hasTrackRadius ? ", radius" : "" )
+				+ ", VISIBILITY, name.\n" );
+		SpotPropertiesWriter.reportProps( logger, "track", trackFeatureKeys, fm.getTrackFeatureIsInt(), Set.of() );
 	}
 
 	/** Whether the model has tracks, and a sub-GEFF file will be written. */

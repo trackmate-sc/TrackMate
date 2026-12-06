@@ -17,6 +17,7 @@ import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.ToLongFunction;
 
@@ -177,6 +178,41 @@ final class SpotPropertiesWriter
 		this.hasRoi = hasRoi;
 		this.hasMesh = hasMesh;
 		this.hasNames = hasSpotNames;
+
+		// Report.
+		logger.log( "Node properties: t, x, y"
+				+ ( is2D ? "" : ", z" )
+				+ ", radius, trackmate_spot_id"
+				+ ( hasSpotNames ? ", name" : "" )
+				+ ( hasTracks ? ", track id (lineage)" : "" )
+				+ ".\n" );
+		if ( hasRoi )
+			logger.log( "Shape: polygon.\n" );
+		if ( hasMesh )
+			logger.log( "Shape: mesh.\n" );
+		reportProps( logger, "spot", spotFeatureKeys, fm.getSpotFeatureIsInt(), SKIP_PROPS );
+	}
+
+	/**
+	 * Logs what is written for each feature in the specified set, skipping the
+	 * ones in the skip set (they are rewritten as core properties): int or
+	 * double property per the isInt map.
+	 */
+	static void reportProps(
+			final Logger logger,
+			final String objectName,
+			final Set< String > featureKeys,
+			final Map< String, Boolean > isInt,
+			final Set< String > skip )
+	{
+		for ( final String feature : featureKeys )
+		{
+			if ( skip.contains( feature ) )
+				continue;
+			final boolean isIntFeature = isInt.getOrDefault( feature, Boolean.FALSE ).booleanValue();
+			logger.log( "Feature '" + feature + "' written as "
+					+ ( isIntFeature ? "an int" : "a double" ) + " " + objectName + " property.\n" );
+		}
 	}
 
 	/*
