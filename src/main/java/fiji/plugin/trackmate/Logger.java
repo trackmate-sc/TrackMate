@@ -8,12 +8,12 @@
  * it under the terms of the GNU General Public License as
  * published by the Free Software Foundation, either version 3 of the
  * License, or (at your option) any later version.
- * 
+ *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public
  * License along with this program.  If not, see
  * <http://www.gnu.org/licenses/gpl-3.0.html>.
@@ -25,6 +25,8 @@ import java.awt.Color;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.UIManager;
 
@@ -80,8 +82,11 @@ public abstract class Logger extends PrintWriter
 	 * Colors. Adapt them to the current LAF.
 	 */
 	public static final Color NORMAL_COLOR;
+
 	public static final Color ERROR_COLOR;
+
 	public static final Color GREEN_COLOR;
+
 	public static final Color BLUE_COLOR;
 	static
 	{
@@ -93,7 +98,7 @@ public abstract class Logger extends PrintWriter
 				? new Color( 0.4f, 0.4f, 0.9f )
 				: new Color( 0, 0, 0.7f );
 		GREEN_COLOR = bgIsDark
-				? new Color( 0.4f, 0.9f, 0.4f )
+				? new Color( 0.2f, 0.6f, 0.2f )
 				: new Color( 0, 0.6f, 0 );
 		ERROR_COLOR = bgIsDark
 				? new Color( 0.8f, 0, 0 ).brighter()
@@ -219,6 +224,57 @@ public abstract class Logger extends PrintWriter
 		public String toString()
 		{
 			return sb.toString();
+		}
+	}
+
+	/**
+	 * This {@link Logger} buffers the messages it receives, with their colors,
+	 * so that they can be replayed on another logger later with
+	 * {@link #replay(Logger)}. This is useful when the target logger does not
+	 * exist yet. Progress and status are discarded.
+	 */
+	public static class BufferedLogger extends Logger
+	{
+
+		private final List< String > messages = new ArrayList<>();
+
+		private final List< Color > colors = new ArrayList<>();
+
+		@Override
+		public void log( final String message, final Color color )
+		{
+			messages.add( message );
+			colors.add( color );
+		}
+
+		@Override
+		public void error( final String message )
+		{
+			messages.add( message );
+			colors.add( ERROR_COLOR );
+		}
+
+		@Override
+		public void setProgress( final double val )
+		{}
+
+		@Override
+		public void setStatus( final String status )
+		{}
+
+		/**
+		 * Replays the buffered messages on the specified logger, and empties
+		 * the buffer.
+		 *
+		 * @param logger
+		 *            the logger to send the buffered messages to.
+		 */
+		public void replay( final Logger logger )
+		{
+			for ( int i = 0; i < messages.size(); i++ )
+				logger.log( messages.get( i ), colors.get( i ) );
+			messages.clear();
+			colors.clear();
 		}
 	}
 
