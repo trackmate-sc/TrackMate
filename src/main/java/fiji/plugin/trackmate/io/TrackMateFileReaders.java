@@ -46,7 +46,7 @@ public final class TrackMateFileReaders
 					Color.ORANGE.darker() );
 			return new TmXmlReader( path );
 		}
-		return new TmGeffReader( path );
+		return new TmGeffReader( path, logger );
 	}
 
 	/**

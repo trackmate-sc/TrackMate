@@ -21,6 +21,7 @@ import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Logger.StringBuilderLogger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Settings;
@@ -54,7 +55,14 @@ public class TmGeffReader implements TrackMateFileReader
 	 * The logger the reading errors are accumulated into, exposed via
 	 * {@link #getErrorMessage()}.
 	 */
-	private final StringBuilderLogger logger = new StringBuilderLogger();
+	private final StringBuilderLogger errorLogger = new StringBuilderLogger();
+
+	/**
+	 * The logger to report what the reader does to the user. It is the one
+	 * given by the caller, so that the reading progress is visible in the
+	 * user's log window.
+	 */
+	private final Logger logger;
 
 	/**
 	 * If <code>false</code>, an error occurred during reading.
@@ -65,7 +73,13 @@ public class TmGeffReader implements TrackMateFileReader
 
 	public TmGeffReader( final String geffPath )
 	{
+		this( geffPath, Logger.VOID_LOGGER );
+	}
+
+	public TmGeffReader( final String geffPath, final Logger logger )
+	{
 		this.geffPath = geffPath;
+		this.logger = logger;
 	}
 
 	/**
@@ -84,7 +98,7 @@ public class TmGeffReader implements TrackMateFileReader
 		catch ( final RuntimeException e )
 		{
 			ok = false;
-			logger.error( "Problem reading the GEFF file " + geffPath
+			errorLogger.error( "Problem reading the GEFF file " + geffPath
 					+ ".\nError message is:\n" + e + '\n' );
 		}
 	}
@@ -203,6 +217,7 @@ public class TmGeffReader implements TrackMateFileReader
 	@Override
 	public synchronized Model getModel()
 	{
+		logger.log( "Reading the GEFF file " + geffPath + ".\n" );
 		final Model model = new Model();
 		try
 		{
@@ -277,7 +292,7 @@ public class TmGeffReader implements TrackMateFileReader
 		catch ( final GeffException | IOException | RuntimeException e )
 		{
 			ok = false;
-			logger.error( "Problem reading the model:\n" + e + '\n' );
+			errorLogger.error( "Problem reading the model:\n" + e + '\n' );
 			e.printStackTrace();
 			return null;
 		}
@@ -292,7 +307,7 @@ public class TmGeffReader implements TrackMateFileReader
 	@Override
 	public String getErrorMessage()
 	{
-		return logger.toString();
+		return errorLogger.toString();
 	}
 
 	@Override
