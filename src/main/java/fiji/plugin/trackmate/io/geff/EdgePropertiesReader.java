@@ -5,6 +5,7 @@ import static fiji.plugin.trackmate.features.edges.EdgeTargetAnalyzer.SPOT_SOURC
 import static fiji.plugin.trackmate.features.edges.EdgeTargetAnalyzer.SPOT_TARGET_ID;
 import static fiji.plugin.trackmate.features.edges.EdgeTimeLocationAnalyzer.Z_LOCATION;
 import static fiji.plugin.trackmate.io.geff.SpotPropertiesReader.asFeatureValue;
+import static fiji.plugin.trackmate.io.geff.SpotPropertiesReader.reportProps;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
 
 import fiji.plugin.trackmate.FeatureModel;
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import gnu.trove.map.TIntObjectMap;
@@ -45,6 +47,15 @@ import gnu.trove.map.TObjectIntMap;
 final class EdgePropertiesReader
 {
 
+	/**
+	 * How the structural edge properties are used, to report to the user. They
+	 * are normally not present in the file (they are not written by
+	 * TrackMate), but foreign files might have them.
+	 */
+	private static final Map< String, String > EDGE_ROLES = Map.of(
+			SPOT_SOURCE_ID, "structural, restored from the spots themselves",
+			SPOT_TARGET_ID, "structural, restored from the spots themselves" );
+
 	final SimpleWeightedGraph< Spot, DefaultWeightedEdge > graph = new SimpleWeightedGraph<>( DefaultWeightedEdge.class );
 
 	final Map< Integer, Set< Spot > > connectedVertexSet = new HashMap<>();
@@ -56,7 +67,8 @@ final class EdgePropertiesReader
 			final Model model,
 			final boolean is2D,
 			final TIntObjectMap< Spot > spotIdMap,
-			final TObjectIntMap< Spot > spotTrackIDMap ) throws IOException, GeffException
+			final TObjectIntMap< Spot > spotTrackIDMap,
+			final Logger logger ) throws IOException, GeffException
 	{
 		try (final N5Reader n5 = IoUtils.openZarrReader( geffPath ))
 		{
@@ -65,6 +77,7 @@ final class EdgePropertiesReader
 				return;
 
 			final GeffProperties edgeProps = PropertyReader.loadProperties( n5, ElementType.EDGE );
+			reportProps( logger, "edge", edgeProps, EDGE_ROLES );
 
 			// Build the edges with the annotation framework.
 			final EdgeBuilder builder = new EdgeBuilder( spotIdMap, graph );

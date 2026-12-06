@@ -8,6 +8,7 @@ import static fiji.plugin.trackmate.io.geff.TmGeffWriter.POLYGON_PROP;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.RADIUS_PROP_NAME;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.TRACKMATE_SPOT_ID_PROP;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
@@ -22,6 +23,7 @@ import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Suppliers;
 
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.SpotCollection;
 import gnu.trove.map.TIntObjectMap;
@@ -58,6 +60,24 @@ final class SpotPropertiesReader
 			POLYGON_PROP,
 			MESH_V_PROP, MESH_VN_PROP, MESH_F_PROP );
 
+	/**
+	 * How the consumed node properties are used, to report to the user. The
+	 * lineage property is added to this map at read time, as its name is
+	 * dynamic.
+	 */
+	private static final Map< String, String > SPOT_ROLES = Map.ofEntries(
+			Map.entry( "t", "read as the spot time" ),
+			Map.entry( "x", "read as the spot X position" ),
+			Map.entry( "y", "read as the spot Y position" ),
+			Map.entry( "z", "read as the spot Z position" ),
+			Map.entry( RADIUS_PROP_NAME, "read as the spot radius" ),
+			Map.entry( TRACKMATE_SPOT_ID_PROP, "read as the TrackMate spot ID" ),
+			Map.entry( NAME_PROP, "read as the spot name" ),
+			Map.entry( POLYGON_PROP, "read as the spot polygon shape" ),
+			Map.entry( MESH_V_PROP, "read as the spot mesh vertices" ),
+			Map.entry( MESH_VN_PROP, "read as the spot mesh vertex normals" ),
+			Map.entry( MESH_F_PROP, "read as the spot mesh triangles" ) );
+
 	final TIntObjectMap< Spot > spotIdMap = new TIntObjectHashMap<>();
 
 	/** The map from spots to their TrackMate track id, when known. */
@@ -67,7 +87,8 @@ final class SpotPropertiesReader
 			final GeffProperties props,
 			final GeffMetadata metadata,
 			final boolean is2D,
-			final SpotCollection spots ) throws GeffException
+			final SpotCollection spots,
+			final Logger logger ) throws GeffException
 	{
 		/*
 		 * Map the properties of the file to the TrackMate-canonical names the
@@ -78,6 +99,15 @@ final class SpotPropertiesReader
 		 * ForeignGeffFileMapper#mapCoreSpotProps(GeffProperties, boolean)}.
 		 */
 		ForeignGeffFileMapper.mapCoreSpotProps( props, metadata, is2D );
+
+		final String trackIdProp = metadata.getTrackNodeProps() == null
+				? null
+				: metadata.getTrackNodeProps().get( "lineage" );
+
+		final Map< String, String > roles = new HashMap<>( SPOT_ROLES );
+		if ( trackIdProp != null )
+			roles.put( trackIdProp, "read as the spot track id (lineage)" );
+		reportProps( logger, "spot", props, roles );
 
 		final boolean hasPolygons = props.properties().containsKey( POLYGON_PROP );
 
@@ -109,9 +139,6 @@ final class SpotPropertiesReader
 		// integer dtypes. Convert it to a common type before reading it,
 		// so that the supplier below works for all of them.
 		final IntSupplier idSupplier = Suppliers.asIntSupplier( props.id().convert( UnsignedIntType::new ) );
-		final String trackIdProp = metadata.getTrackNodeProps() == null
-				? null
-				: metadata.getTrackNodeProps().get( "lineage" );
 		final Supplier< OptionalInt > trackIdSupplier = ( trackIdProp == null )
 				? null
 				: Suppliers.asOptionalIntSupplier( props.properties().get( trackIdProp ) );
@@ -166,6 +193,40 @@ final class SpotPropertiesReader
 			return null; // Strings and other non-numeric types are not
 							// features.
 		return Double.valueOf( Suppliers.asDoubleSupplier( prop.convert( DoubleType::new ) ).getAsDouble() );
+	}
+
+	/**
+	 * Logs once per property what will happen to it: consumed properties with
+	 * the role they play (from the specified map), the others classified by
+	 * type as features to import or skipped properties. The
+	 * <code>objectName</code> is used in the messages ("spot", "edge",
+	 * "track").
+	 */
+	static void reportProps(
+			final Logger logger,
+			final String objectName,
+			final GeffProperties props,
+			final Map< String, String > roles )
+	{
+		for ( final Map.Entry< String, GeffProperty< ? > > entry : props.properties().entrySet() )
+		{
+			final String key = entry.getKey();
+			final String role = roles.get( key );
+			if ( role != null )
+			{
+				logger.log( "Property '" + key + "' " + role + ".\n" );
+				continue;
+			}
+			final GeffProperty< ? > prop = entry.getValue();
+			if ( prop.isVarlength() )
+				logger.error( "Property '" + key + "' is var-length: not imported as a " + objectName + " feature.\n" );
+			else if ( prop.type() instanceof BoolType )
+				logger.log( "Property '" + key + "' imported as " + objectName + " feature (0/1).\n" );
+			else if ( prop.type() instanceof RealType )
+				logger.log( "Property '" + key + "' imported as " + objectName + " feature.\n" );
+			else
+				logger.error( "Property '" + key + "' is a string: not imported as a " + objectName + " feature.\n" );
+		}
 	}
 
 	/**

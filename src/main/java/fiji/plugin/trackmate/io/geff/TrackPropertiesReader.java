@@ -7,6 +7,7 @@ import static fiji.plugin.trackmate.features.track.TrackLocationAnalyzer.X_LOCAT
 import static fiji.plugin.trackmate.features.track.TrackLocationAnalyzer.Y_LOCATION;
 import static fiji.plugin.trackmate.features.track.TrackMotilityAnalyzer.TRACK_MAX_DISTANCE_TRAVELED;
 import static fiji.plugin.trackmate.io.geff.SpotPropertiesReader.asFeatureValue;
+import static fiji.plugin.trackmate.io.geff.SpotPropertiesReader.reportProps;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.NAME_PROP;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.RADIUS_PROP_NAME;
 import static fiji.plugin.trackmate.io.geff.TmGeffWriter.TRACK_GEFF_NAME;
@@ -35,6 +36,7 @@ import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Suppliers;
 
 import fiji.plugin.trackmate.FeatureModel;
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.features.track.TrackLocationAnalyzer;
@@ -62,6 +64,19 @@ import net.imglib2.type.numeric.integer.UnsignedIntType;
 final class TrackPropertiesReader
 {
 
+	/**
+	 * How the track node properties that are not features are used, to report
+	 * to the user.
+	 */
+	private static final Map< String, String > TRACK_ROLES = Map.of(
+			VISIBILITY, "read as the track visibility",
+			NAME_PROP, "read as the track name",
+			RADIUS_PROP_NAME, "read as the track excursion radius",
+			"t", "read as the track start time",
+			"x", "read as the track X location",
+			"y", "read as the track Y location",
+			"z", "read as the track Z location" );
+
 	final Map< Integer, Boolean > visibility = new HashMap<>();
 
 	final Map< Integer, String > savedTrackNames = new HashMap<>();
@@ -69,7 +84,7 @@ final class TrackPropertiesReader
 	/** Whether the tracks sub-file exists and was read. */
 	final boolean hasTracks;
 
-	TrackPropertiesReader( final String geffPath, final Model model ) throws IOException, GeffException
+	TrackPropertiesReader( final String geffPath, final Model model, final Logger logger ) throws IOException, GeffException
 	{
 		final Path trackGeffPath = Paths.get( geffPath, TRACK_GEFF_NAME );
 		if ( !Files.exists( trackGeffPath ) )
@@ -82,6 +97,7 @@ final class TrackPropertiesReader
 		try (final N5Reader n5 = IoUtils.openZarrReader( trackGeffPath.toString() ))
 		{
 			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
+			reportProps( logger, "track", props, TRACK_ROLES );
 
 			/*
 			 * The tracks sub-file is normally written by TrackMate, but be
