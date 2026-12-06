@@ -21,6 +21,7 @@ import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
 import org.litt.geff.props.Maybe;
 
 import fiji.plugin.trackmate.FeatureModel;
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.TrackModel;
 import fiji.plugin.trackmate.features.track.TrackLocationAnalyzer;
@@ -50,7 +51,7 @@ final class TrackPropertiesWriter
 	/** Whether the {@code radius} property is written. */
 	final boolean hasTrackRadius;
 
-	TrackPropertiesWriter( final Model model, final boolean is2D )
+	TrackPropertiesWriter( final Model model, final boolean is2D, final Logger logger )
 	{
 		final FeatureModel fm = model.getFeatureModel();
 		final TrackModel trackModel = model.getTrackModel();
@@ -63,6 +64,7 @@ final class TrackPropertiesWriter
 			this.hasTrackRadius = false;
 			return;
 		}
+		logger.log( "Writing " + trackIDList.size() + " tracks.\n" );
 
 		/*
 		 * Determine the track features that have an actual value in at least

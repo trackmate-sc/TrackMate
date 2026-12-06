@@ -27,6 +27,7 @@ import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
 import org.litt.geff.props.Maybe;
 
 import fiji.plugin.trackmate.FeatureModel;
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.SpotCollection;
@@ -62,7 +63,7 @@ final class SpotPropertiesWriter
 
 	final boolean hasNames;
 
-	SpotPropertiesWriter( final Model model, final boolean is2D )
+	SpotPropertiesWriter( final Model model, final boolean is2D, final Logger logger )
 	{
 		final SpotCollection spots = model.getSpots();
 		final FeatureModel fm = model.getFeatureModel();
@@ -75,6 +76,7 @@ final class SpotPropertiesWriter
 		 */
 		final List< Spot > spotList = new ArrayList<>();
 		spots.iterable( false ).forEach( spotList::add );
+		logger.log( "Writing " + spotList.size() + " spots.\n" );
 		final TObjectIntMap< Spot > spotToId = new TObjectIntHashMap<>();
 		for ( int i = 0; i < spotList.size(); i++ )
 			spotToId.put( spotList.get( i ), i );

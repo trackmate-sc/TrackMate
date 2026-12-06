@@ -179,9 +179,9 @@ public class TmGeffWriter
 	{
 		final boolean is2D = DetectionUtils.is2D( model );
 
-		this.spots = new SpotPropertiesWriter( model, is2D );
-		this.edges = new EdgePropertiesWriter( model, is2D, spots.spotToId );
-		this.tracks = new TrackPropertiesWriter( model, is2D );
+		this.spots = new SpotPropertiesWriter( model, is2D, logger );
+		this.edges = new EdgePropertiesWriter( model, is2D, spots.spotToId, logger );
+		this.tracks = new TrackPropertiesWriter( model, is2D, logger );
 
 		/*
 		 * Metadata: only property datasets are written by the
@@ -300,6 +300,7 @@ public class TmGeffWriter
 		// Track sub-GEFF file (geffception), one node per track.
 		if ( tracks != null && tracks.writer != null )
 		{
+			logger.log( "Writing the tracks sub-GEFF file.\n" );
 			final String trackGeffPath = Paths.get( path, TRACK_GEFF_NAME ).toString();
 			try (final N5Writer trackN5 = IoUtils.createZarrWriter( trackGeffPath ))
 			{

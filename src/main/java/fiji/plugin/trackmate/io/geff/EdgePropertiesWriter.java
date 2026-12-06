@@ -18,6 +18,7 @@ import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
 
 import fiji.plugin.trackmate.FeatureModel;
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Spot;
 import fiji.plugin.trackmate.TrackModel;
@@ -47,7 +48,7 @@ final class EdgePropertiesWriter
 	 * membership: track membership is conveyed by the TRACK_ID lineage node
 	 * property written by {@link SpotPropertiesWriter}.
 	 */
-	EdgePropertiesWriter( final Model model, final boolean is2D, final TObjectIntMap< Spot > spotToId )
+	EdgePropertiesWriter( final Model model, final boolean is2D, final TObjectIntMap< Spot > spotToId, final Logger logger )
 	{
 		final FeatureModel fm = model.getFeatureModel();
 		final TrackModel trackModel = model.getTrackModel();
@@ -60,6 +61,7 @@ final class EdgePropertiesWriter
 		}
 
 		final List< DefaultWeightedEdge > edgeList = new ArrayList<>( trackModel.edgeSet() );
+		logger.log( "Writing " + edgeList.size() + " edges.\n" );
 
 		/*
 		 * Determine the edge features that have an actual value in at least one
