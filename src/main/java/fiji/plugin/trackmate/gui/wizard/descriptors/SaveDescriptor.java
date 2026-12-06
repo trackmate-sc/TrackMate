@@ -92,7 +92,7 @@ public class SaveDescriptor extends WizardPanelDescriptor
 		 * Write model, settings and GUI state
 		 */
 
-		final TmGeffWriter writer = new TmGeffWriter( file.getAbsolutePath() );
+		final TmGeffWriter writer = new TmGeffWriter( file.getAbsolutePath(), logger );
 
 		writer.appendLog( logPanel.getTextContent() );
 		writer.appendModel( guiModel.getModel() );

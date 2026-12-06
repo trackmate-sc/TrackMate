@@ -27,6 +27,7 @@ import org.litt.geff.io.IoUtils;
 
 import com.google.gson.JsonElement;
 
+import fiji.plugin.trackmate.Logger;
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Settings;
 import fiji.plugin.trackmate.TrackMate;
@@ -104,6 +105,13 @@ public class TmGeffWriter
 	private final int chunkSize;
 
 	/**
+	 * The logger to report what the writer does to the user. It is the one
+	 * given by the caller, so that the writing progress is visible in the
+	 * user's log window.
+	 */
+	private final Logger logger;
+
+	/**
 	 * The compression to use for writing the Zarr. Zstandard is used because
 	 * its Zarr v3 codec configuration is spec-compliant and readable by other
 	 * implementations (zarr-python), whereas the blosc configuration written
@@ -121,7 +129,20 @@ public class TmGeffWriter
 	 */
 	public TmGeffWriter( final String zarrPath )
 	{
-		this( zarrPath, 8 * 1024 ); // 8 kiB
+		this( zarrPath, Logger.VOID_LOGGER );
+	}
+
+	/**
+	 * Creates a new writer that reports its progress to the specified logger.
+	 *
+	 * @param zarrPath
+	 *            the path to the GEFF file (a Zarr container).
+	 * @param logger
+	 *            the logger to report the writing progress to.
+	 */
+	public TmGeffWriter( final String zarrPath, final Logger logger )
+	{
+		this( zarrPath, 8 * 1024, logger ); // 8 kiB
 	}
 
 	/**
@@ -134,8 +155,14 @@ public class TmGeffWriter
 	 */
 	TmGeffWriter( final String zarrPath, final int chunkSize )
 	{
+		this( zarrPath, chunkSize, Logger.VOID_LOGGER );
+	}
+
+	TmGeffWriter( final String zarrPath, final int chunkSize, final Logger logger )
+	{
 		this.geffPath = zarrPath;
 		this.chunkSize = chunkSize;
+		this.logger = logger;
 		this.metadata = new GeffMetadata( GEFF_VERSION, true );
 		this.trackmateInfo = new HashMap<>();
 		metadata.setExtra( Map.of( "trackmate", trackmateInfo ) );
@@ -238,17 +265,19 @@ public class TmGeffWriter
 	 */
 	public void write() throws IOException
 	{
-		// TODO: log?
+		logger.log( "Writing the GEFF file " + geffPath + ".\n" );
 
 		// Write to a temporary store first, so that a failed write leaves
 		// the previous file untouched.
 		final Path path = Paths.get( geffPath );
 		final Path tmp = path.resolveSibling( path.getFileName().toString() + ".tmp" );
+		logger.log( "Writing to a temporary store first: " + tmp + "\n" );
 		IOUtils.deleteRecursively( tmp );
 		writeStore( tmp.toString() );
 
 		IOUtils.deleteRecursively( path );
 		Files.move( tmp, path );
+		logger.log( "GEFF file written.\n" );
 	}
 
 	/**

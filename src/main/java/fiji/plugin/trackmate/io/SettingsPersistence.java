@@ -87,7 +87,7 @@ public class SettingsPersistence
 				return;
 			}
 
-		final TmGeffWriter writer = new TmGeffWriter( lastSettingsFile );
+		final TmGeffWriter writer = new TmGeffWriter( lastSettingsFile, logger );
 		writer.appendSettings( settings );
 		try
 		{
