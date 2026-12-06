@@ -284,8 +284,11 @@ public class TmGeffReader implements TrackMateFileReader
 				 * No tracks sub-file, or a sub-file whose nodes have no lineage
 				 * property: the saved track data cannot be linked to spots.
 				 * Reconstruct the tracks from the graph connectivity instead.
+				 * Nothing to report when the file has no edges: there are no
+				 * tracks to reconstruct.
 				 */
-				logger.log( "No track lineage in the file: reconstructing tracks from graph connectivity.\n" );
+				if ( !edges.graph.edgeSet().isEmpty() )
+					logger.log( "No track lineage in the file: reconstructing tracks from graph connectivity.\n" );
 				tracks.visibility.clear();
 				tracks.savedTrackNames.clear();
 				TrackPropertiesReader.synthesizeTracksFromGraph( model, edges.graph, edges.connectedVertexSet, edges.connectedEdgeSet, tracks.visibility, tracks.savedTrackNames );
@@ -363,7 +366,7 @@ public class TmGeffReader implements TrackMateFileReader
 			// No declared axes: infer the space dimension from the literal
 			// axis names, which the mapper accepts as-is.
 			spaceDim = props.properties().containsKey( "z" ) ? 3 : 2;
-			errorLogger.error( "No axes declared in the GEFF metadata: inferring "
+			logger.error( "No axes declared in the GEFF metadata: inferring "
 					+ spaceDim + "D from the node property names.\n" );
 		}
 		else for ( final GeffAxis axis : axes )

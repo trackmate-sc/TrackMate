@@ -105,9 +105,15 @@ final class TrackPropertiesReader
 			 * to true, and the names to the TrackMate default naming.
 			 */
 			if ( !props.properties().containsKey( VISIBILITY ) )
+			{
 				props.put( ForeignGeffFileMapper.missingIntProperty( VISIBILITY, props.numElements() ) );
+				logger.log( "No visibility property in the tracks sub-file: all tracks are set visible.\n" );
+			}
 			if ( !props.properties().containsKey( NAME_PROP ) )
+			{
 				props.put( ForeignGeffFileMapper.missingStringProperty( NAME_PROP, props.numElements() ) );
+				logger.log( "No name property in the tracks sub-file: tracks keep their default names.\n" );
+			}
 
 			// Build the track nodes with the annotation framework.
 			final TrackBuilder builder = new TrackBuilder( visibility, savedTrackNames );
