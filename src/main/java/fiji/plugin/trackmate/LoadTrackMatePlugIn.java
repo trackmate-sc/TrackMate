@@ -69,7 +69,7 @@ public class LoadTrackMatePlugIn extends TrackMatePlugIn
 	@Override
 	public void run( final String filePath )
 	{
-		final Logger logger = Logger.IJ_LOGGER;
+		final Logger.BufferedLogger logger = new Logger.BufferedLogger();
 		File file;
 		if ( null == filePath || filePath.length() == 0 )
 		{
@@ -108,6 +108,7 @@ public class LoadTrackMatePlugIn extends TrackMatePlugIn
 		{
 			logger.error( reader.getErrorMessage() );
 			logger.error( "Aborting.\n" );
+			logger.replay( Logger.IJ_LOGGER );
 			return;
 		}
 
@@ -115,6 +116,7 @@ public class LoadTrackMatePlugIn extends TrackMatePlugIn
 		if ( null != version && VersionUtils.compare( version, "2.1.0" ) < 0 )
 		{
 			logger.error( "Cannot read TrackMate file version lower than 2.1.0.\nAborting.\n" );
+			logger.replay( Logger.IJ_LOGGER );
 			return;
 		}
 
@@ -135,7 +137,7 @@ public class LoadTrackMatePlugIn extends TrackMatePlugIn
 	 * @param logger
 	 *            the logger to use for messaging.
 	 */
-	private void openWith( final TrackMateFileReader reader, final Logger logger )
+	private void openWith( final TrackMateFileReader reader, final Logger.BufferedLogger logger )
 	{
 		// Log
 		final String logText = reader.getLog() + '\n';
@@ -146,6 +148,7 @@ public class LoadTrackMatePlugIn extends TrackMatePlugIn
 		{
 			logger.error( "Problem reading the model:\n" + reader.getErrorMessage()
 					+ "\nAborting.\n" );
+			logger.replay( Logger.IJ_LOGGER );
 			return;
 		}
 		if ( !reader.isReadingOk() )
@@ -231,6 +234,9 @@ public class LoadTrackMatePlugIn extends TrackMatePlugIn
 		final LogPanelDescriptor2 logDescriptor = ( LogPanelDescriptor2 ) sequence.logDescriptor();
 		final LogPanel logPanel = ( LogPanel ) logDescriptor.getPanelComponent();
 		final Logger logger2 = logPanel.getLogger();
+
+		// Replay the messages of the loading phase in the wizard log.
+		logger.replay( logger2 );
 
 		logger2.log( "Session log saved in the file:\n"
 				+ "--------------------\n"
