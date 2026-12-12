@@ -102,7 +102,7 @@ public abstract class AbstractSpotFeatureAnalyzer< T extends RealType< T > > imp
 	@Override
 	public void setNumThreads()
 	{
-		setNumThreads( Runtime.getRuntime().availableProcessors() / 2 );
+		setNumThreads( Math.max( 1, Runtime.getRuntime().availableProcessors() / 2 ) );
 	}
 
 	@Override

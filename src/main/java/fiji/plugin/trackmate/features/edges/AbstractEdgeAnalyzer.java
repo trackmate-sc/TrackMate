@@ -117,7 +117,7 @@ public abstract class AbstractEdgeAnalyzer implements EdgeAnalyzer
 	@Override
 	public void setNumThreads()
 	{
-		setNumThreads( Runtime.getRuntime().availableProcessors() / 2 );
+		setNumThreads( Math.max( 1, Runtime.getRuntime().availableProcessors() / 2 ) );
 	}
 
 	@Override
