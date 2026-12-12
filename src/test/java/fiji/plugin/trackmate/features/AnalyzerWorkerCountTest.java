@@ -40,6 +40,9 @@ public class AnalyzerWorkerCountTest
 	@Test
 	public void defaultAnalyzersAlwaysHaveAWorker()
 	{
+		if ( Boolean.getBoolean( "trackmate.test.singleCpu" ) )
+			assertEquals( 1, Runtime.getRuntime().availableProcessors() );
+
 		assertTrue( new EdgeTimeLocationAnalyzer().getNumThreads() > 0 );
 		assertTrue( new TrackDurationAnalyzer().getNumThreads() > 0 );
 
