@@ -26,9 +26,12 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -71,6 +74,7 @@ import net.imglib2.img.display.imagej.ImageJFunctions;
 import net.imglib2.img.display.imagej.ImgPlusViews;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.Type;
+import net.imglib2.type.numeric.IntegerType;
 import net.imglib2.type.numeric.RealType;
 import net.imglib2.type.numeric.real.FloatType;
 import net.imglib2.util.Intervals;
@@ -79,6 +83,183 @@ import net.imglib2.view.Views;
 
 public class DetectionUtils
 {
+
+	/**
+	 * Creates a new {@link SpotCollection} from the specified label image.
+	 * <p>
+	 * This method is typically useful as a post-processing step after running a
+	 * segmentation algorithm that returns a label image. The method requires
+	 * more than just the label image, because it might be cropped or taken from
+	 * a subset of frames of the original image. So the label image must be
+	 * returned as a ImgPlus, to access info on the calibration and axes. This
+	 * process can be multi-threaded, and can be canceled by the caller.
+	 *
+	 * @param <R>
+	 *            the type of the label image.
+	 * @param labels
+	 *            the label image, where pixel values are object indices. Its
+	 *            ImgPlus axes must be set properly, as the method uses them to
+	 *            identify the X, Y, Z, channel and time axes, and to retrieve
+	 *            the calibration: the scale of the X, Y and Z axes and the
+	 *            frame interval give the spots their physical coordinates.
+	 * @param interval
+	 *            the interval of the original image the labels were computed
+	 *            on, or null for the whole image. It must have one dimension
+	 *            per axis of the label image, in the same order.
+	 * @param simplifyContours
+	 *            whether to simplify spot contours.
+	 * @param smoothingScale
+	 *            the smoothing scale for spot detection.
+	 * @param numThreads
+	 *            the number of threads to use for detection: frames are
+	 *            processed in parallel, one thread per frame.
+	 * @param isCanceled
+	 *            a supplier polled before processing each frame: when it
+	 *            returns true, the remaining frames are skipped and the spots
+	 *            found so far are returned. May be null.
+	 * @param logger
+	 *            the logger to report detection progress to. May be null.
+	 * @return a new SpotCollection with the spots found in the label image,
+	 *         shifted to the coordinates of the original image. If the
+	 *         detection was canceled, only the spots of the frames processed so
+	 *         far are returned.
+	 * @throws IllegalStateException
+	 *             if the detection failed.
+	 */
+	public static < R extends IntegerType< R > & NativeType< R > > SpotCollection fromLabels(
+			final ImgPlus< R > labels,
+			final Interval interval,
+			final boolean simplifyContours,
+			final double smoothingScale,
+			final int numThreads,
+			final BooleanSupplier isCanceled,
+			final Logger logger )
+	{
+		if ( interval != null && interval.numDimensions() != labels.numDimensions() )
+			throw new IllegalArgumentException( "The interval has " + interval.numDimensions()
+					+ " dimensions, but the label image has " + labels.numDimensions() + "." );
+
+		final int xAxis = labels.dimensionIndex( Axes.X );
+		final int yAxis = labels.dimensionIndex( Axes.Y );
+		final int zAxis = labels.dimensionIndex( Axes.Z );
+		final int tAxis = labels.dimensionIndex( Axes.TIME );
+		final int numFrames = ( tAxis < 0 ) ? 1 : ( int ) labels.dimension( tAxis );
+		final int t0 = ( interval != null && tAxis >= 0 ) ? ( int ) interval.min( tAxis ) : 0;
+
+		final double[] calibration = TMUtils.getSpatialCalibration( labels );
+		final double dt = ( tAxis < 0 ) ? 1. : labels.averageScale( tAxis );
+
+		final double[] origin;
+		if ( interval == null )
+		{
+			origin = null;
+		}
+		else
+		{
+			origin = new double[ 3 ];
+			if ( xAxis >= 0 )
+				origin[ 0 ] = interval.min( xAxis ) * calibration[ 0 ];
+			if ( yAxis >= 0 )
+				origin[ 1 ] = interval.min( yAxis ) * calibration[ 1 ];
+			if ( zAxis >= 0 )
+				origin[ 2 ] = interval.min( zAxis ) * calibration[ 2 ];
+		}
+
+		final int nSimultaneousFrames = Math.max( 1, Math.min( numThreads, numFrames ) );
+		final ExecutorService executorService = Threads.newFixedThreadPool( nSimultaneousFrames );
+		final List< Future< List< Spot > > > tasks = new ArrayList<>( numFrames );
+		for ( int i = 0; i < numFrames; i++ )
+		{
+			final int it = i;
+			final Callable< List< Spot > > callable = () -> {
+				if ( isCanceled != null && isCanceled.getAsBoolean() )
+					return null;
+				return detectOneFrame( labels, it, calibration, simplifyContours, smoothingScale, origin );
+			};
+			tasks.add( executorService.submit( callable ) );
+		}
+
+		// Collect the results, in frame order, so that progress is monotonic.
+		final SpotCollection spots = new SpotCollection();
+		try
+		{
+			for ( int i = 0; i < numFrames; i++ )
+			{
+				final int frame = t0 + i;
+				final List< Spot > spotsThisFrame = tasks.get( i ).get();
+				if ( spotsThisFrame == null )
+					continue; // Frame skipped: detection was canceled.
+				spots.put( frame, spotsThisFrame );
+				for ( final Spot spot : spotsThisFrame )
+					spot.putFeature( Spot.POSITION_T, frame * dt );
+				if ( logger != null )
+					logger.setProgress( ( i + 1 ) / ( double ) numFrames );
+			}
+		}
+		catch ( final InterruptedException e )
+		{
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException( "Detection of spots from the label image was interrupted.", e );
+		}
+		catch ( final ExecutionException e )
+		{
+			throw new IllegalStateException( "Failed to detect spots from the label image: " + e.getCause().getMessage(), e.getCause() );
+		}
+		finally
+		{
+			executorService.shutdown();
+		}
+		return spots;
+	}
+
+	/**
+	 * Detects the spots of a single frame of the label image.
+	 *
+	 * @param <R>
+	 *            the type of the label image.
+	 * @param labels
+	 *            the label image.
+	 * @param t
+	 *            the frame index, in the coordinate system of the label image.
+	 * @param calibration
+	 *            the spatial calibration as a double array of 3 elements (X, Y
+	 *            and Z scale).
+	 * @param simplifyContours
+	 *            whether to simplify spot contours.
+	 * @param smoothingScale
+	 *            the smoothing scale for spot detection.
+	 * @param origin
+	 *            the physical origin of the labels in the original image, on
+	 *            the spatial axes, or null for no shift.
+	 * @return the spots found in this frame.
+	 */
+	private static < R extends IntegerType< R > & NativeType< R > > List< Spot > detectOneFrame(
+			final ImgPlus< R > labels,
+			final int t,
+			final double[] calibration,
+			final boolean simplifyContours,
+			final double smoothingScale,
+			final double[] origin )
+	{
+		// Label image for this frame.
+		final RandomAccessibleInterval< R > frameImg = Views.zeroMin( DetectionUtils.prepareFrameImg( labels, 0, t ) );
+
+		final LabelImageDetector< R > detector = new LabelImageDetector<>(
+				frameImg,
+				new FinalInterval( frameImg ),
+				calibration,
+				simplifyContours,
+				smoothingScale );
+		if ( !detector.checkInput() || !detector.process() )
+			throw new IllegalStateException( "Failed to detect spots from the label image: " + detector.getErrorMessage() );
+		final List< Spot > spotsThisFrame = detector.getResult();
+
+		// Shift the spots.
+		if ( origin != null )
+			for ( final Spot spot : spotsThisFrame )
+				spot.move( origin );
+		return spotsThisFrame;
+	}
 
 	/**
 	 * Preview a detection results.
