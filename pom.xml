@@ -263,6 +263,7 @@
 		<dependency>
 			<groupId>net.imglib2</groupId>
 			<artifactId>imglib2-mesh</artifactId>
+			<version>1.4.0</version>
 		</dependency>
 		<dependency>
 			<groupId>sc.fiji</groupId>
