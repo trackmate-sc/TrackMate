@@ -28,8 +28,9 @@ import javax.swing.UnsupportedLookAndFeelException;
 
 import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.SelectionModel;
+import fiji.plugin.trackmate.gui.GuiModel;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettings;
-import fiji.plugin.trackmate.io.TmXmlReader;
+import fiji.plugin.trackmate.io.xml.TmXmlReader;
 import ij.ImageJ;
 
 public class TrackMateTableExample
@@ -40,13 +41,14 @@ public class TrackMateTableExample
 		UIManager.setLookAndFeel( UIManager.getSystemLookAndFeelClassName() );
 		ImageJ.main( args );
 
-		final TmXmlReader reader = new TmXmlReader( new File( "samples/FakeTracks.xml" ) );
+		final TmXmlReader reader = new TmXmlReader( "samples/FakeTracks.xml" );
 		final Model model = reader.getModel();
 		final SelectionModel selectionModel = new SelectionModel( model );
 		final DisplaySettings ds = reader.getDisplaySettings();
 		model.getSpots().iterable( 1, true ).forEach( selectionModel::addSpotToSelection );
 		final String exportFile = System.getProperty( "user.home" ) + File.separator + "test";
 
-		new TrackTableView( model, selectionModel, ds, exportFile ).render();
+		final GuiModel guiModel = new GuiModel( model, ds );
+		new TrackTableView( guiModel, exportFile ).render();
 	}
 }

@@ -30,9 +30,9 @@ import fiji.plugin.trackmate.Model;
 import fiji.plugin.trackmate.Settings;
 import fiji.plugin.trackmate.TrackMate;
 import fiji.plugin.trackmate.features.spot.SpotAnalyzerFactoryBase;
-import fiji.plugin.trackmate.io.TmXmlReader;
+import fiji.plugin.trackmate.io.xml.TmXmlReader;
+import fiji.plugin.trackmate.providers.Spot2DMorphologyAnalyzerProvider;
 import fiji.plugin.trackmate.providers.SpotAnalyzerProvider;
-import fiji.plugin.trackmate.providers.SpotMorphologyAnalyzerProvider;
 import ij.ImagePlus;
 import net.imglib2.util.Util;
 
@@ -44,7 +44,7 @@ public class SpotFeatureComputationBenchmark
 		final int N_TESTS = 50;
 
 		final File file = new File( SpotFeatureComputationBenchmark.class.getResource( "LabelImage.xml" ).getFile() );
-		final TmXmlReader reader = new TmXmlReader( file );
+		final TmXmlReader reader = new TmXmlReader( file.getPath() );
 		if ( !reader.isReadingOk() )
 		{
 			System.err.println( reader.getErrorMessage() );
@@ -67,7 +67,7 @@ public class SpotFeatureComputationBenchmark
 		for ( final String key : provider1.getVisibleKeys() )
 			factories.add( provider1.getFactory( key ) );
 
-		final SpotMorphologyAnalyzerProvider provider2 = new SpotMorphologyAnalyzerProvider( 1 );
+		final Spot2DMorphologyAnalyzerProvider provider2 = new Spot2DMorphologyAnalyzerProvider( 1 );
 		for ( final String key : provider2.getVisibleKeys() )
 			factories.add( provider2.getFactory( key ) );
 

@@ -79,6 +79,7 @@ public class JGraphXAdapter extends mxGraph implements GraphListener< Spot, Defa
 			if ( null == spot )
 				return;
 			final String str = ( String ) value;
+			tmm.beforeEdit( spot ); // to make name change undoable
 			spot.setName( str );
 			getModel().setValue( cell, str );
 

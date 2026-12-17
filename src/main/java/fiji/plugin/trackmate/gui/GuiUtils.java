@@ -117,7 +117,7 @@ public class GuiUtils
 	}
 
 	/**
-	 * Distance between two colors in CIELab space.
+	 * Distance between two colors.
 	 * <p>
 	 * Adapted from
 	 * https://stackoverflow.com/questions/9018016/how-to-compare-two-colors-for-similarity-difference
@@ -178,12 +178,12 @@ public class GuiUtils
 	}
 
 	/**
-	 * Positions a JFrame more or less cleverly next a {@link Component}.
-	 *
+	 * Positions a window more or less cleverly next a {@link Component}.
+	 * 
 	 * @param gui
 	 *            the window to position.
 	 * @param component
-	 *            the component to position next to.
+	 *            the component to position the window with respect to.
 	 */
 	public static void positionWindow( final Window gui, final Component component )
 	{

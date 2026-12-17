@@ -84,13 +84,13 @@ public class JPanelFeatureSelectionGui extends javax.swing.JPanel
 	 */
 
 	/**
-	 * Sets the features and their names that should be presented by this GUI.
+	 * Set the features and their names that should be presented by this GUI.
 	 * The user will be allowed to choose amongst the given features.
-	 *
+	 * 
 	 * @param features
-	 *            the keys of the features.
+	 *            the features to add in the GUI.
 	 * @param featureNames
-	 *            a map from feature key to feature name
+	 *            the feature names that will be displayed.
 	 */
 	public void setDisplayFeatures( final Collection< String > features, final Map< String, String > featureNames )
 	{

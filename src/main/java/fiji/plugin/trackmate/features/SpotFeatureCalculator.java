@@ -127,11 +127,11 @@ public class SpotFeatureCalculator extends MultiThreadedBenchmarkAlgorithm imple
 	 * Calculates all the spot features configured in the {@link Settings}
 	 * object, but only for the spots in the specified collection. Features are
 	 * calculated for each spot, using their location, and the raw image.
-	 *
+	 * 
 	 * @param toCompute
-	 *            the spots to compute features for.
+	 *            the spot collection.
 	 * @param doLogIt
-	 *            whether we should report progress to model's logger.
+	 *            if <code>true</code> the computation will be logged.
 	 */
 	public void computeSpotFeatures( final SpotCollection toCompute, final boolean doLogIt )
 	{

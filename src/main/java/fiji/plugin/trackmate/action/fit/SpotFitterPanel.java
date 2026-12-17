@@ -200,9 +200,9 @@ public class SpotFitterPanel extends JPanel
 	}
 
 	/**
-	 * Get the selected channel from the slider. 1-based.
-	 *
-	 * @return the selected channel index.
+	 * Returns the selected channel. 1-based.
+	 * 
+	 * @return the selected channel.
 	 */
 	public int getSelectedChannel()
 	{

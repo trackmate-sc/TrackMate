@@ -58,7 +58,7 @@ public class SpotImageUpdater
 	 * group calls to this method for spots that belong to the same frame.
 	 *
 	 * @param spot
-	 *            the spot for which we want the image string.
+	 *            the spot.
 	 * @param radiusFactor
 	 *            a factor that determines the size of the thumbnail. The
 	 *            thumbnail will have a size equal to the spot diameter times

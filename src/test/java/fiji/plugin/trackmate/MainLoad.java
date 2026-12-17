@@ -1,0 +1,62 @@
+/*-
+ * #%L
+ * TrackMate: your buddy for everyday tracking.
+ * %%
+ * Copyright (C) 2010 - 2026 TrackMate developers.
+ * %%
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ * 
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public
+ * License along with this program.  If not, see
+ * <http://www.gnu.org/licenses/gpl-3.0.html>.
+ * #L%
+ */
+package fiji.plugin.trackmate;
+
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.themes.FlatMacLightLaf;
+
+import fiji.plugin.trackmate.io.geff.GeffTestBase;
+import ij.IJ;
+import ij.ImageJ;
+
+/**
+ * Main entry point to launch TrackMate by loading a file.
+ */
+public class MainLoad extends GeffTestBase
+{
+
+	/*
+	 * MAIN METHOD
+	 */
+
+	public static void main( final String[] args )
+	{
+		try
+		{
+			if ( IJ.isMacintosh() )
+				FlatMacLightLaf.setup();
+			else
+				FlatLightLaf.setup();
+			ImageJ.main( args );
+			final LoadTrackMatePlugIn plugIn = new LoadTrackMatePlugIn();
+//			plugIn.run( "" );
+//			plugIn.run( "samples/test-cube-mesh.geff" );
+//			plugIn.run( "samples/FakeTracks.geff" );
+//			plugIn.run( "samples/MAX_Merged.geff" );
+			plugIn.run( "samples/CElegans3D-smoothed-mask-orig.geff" );
+		}
+		catch ( final Throwable t )
+		{
+			t.printStackTrace();
+		}
+	}
+}

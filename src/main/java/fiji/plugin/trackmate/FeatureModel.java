@@ -61,12 +61,12 @@ public class FeatureModel
 	 * track to its feature map. The feature map maps each feature to the double
 	 * value for the specified feature.
 	 */
-	Map< Integer, Map< String, Double > > trackFeatureValues = new ConcurrentHashMap<>();
+	transient Map< Integer, Map< String, Double > > trackFeatureValues = new ConcurrentHashMap<>();
 
 	/**
 	 * Feature storage for edges.
 	 */
-	private final ConcurrentHashMap< DefaultWeightedEdge, ConcurrentHashMap< String, Double > > edgeFeatureValues = new ConcurrentHashMap<>();
+	private final transient ConcurrentHashMap< DefaultWeightedEdge, ConcurrentHashMap< String, Double > > edgeFeatureValues = new ConcurrentHashMap<>();
 
 	private final Collection< String > edgeFeatures = new LinkedHashSet<>();
 
@@ -88,7 +88,7 @@ public class FeatureModel
 
 	private final Map< String, Boolean > spotFeatureIsInt = new HashMap<>();
 
-	private final Model model;
+	private transient final Model model;
 
 	/*
 	 * CONSTRUCTOR
@@ -165,7 +165,7 @@ public class FeatureModel
 
 	/**
 	 * Remove the value of the designated feature for the specified edge.
-	 * 
+	 *
 	 * @param edge
 	 *            the edge
 	 * @param feature
@@ -284,7 +284,7 @@ public class FeatureModel
 
 	/**
 	 * Returns the track features that are dealt with in this model.
-	 * 
+	 *
 	 * @return the collection of track features managed in this model.
 	 */
 	public Collection< String > getTrackFeatures()
@@ -341,7 +341,7 @@ public class FeatureModel
 	/**
 	 * Returns the name mapping of the track features that are dealt with in
 	 * this model.
-	 * 
+	 *
 	 * @return the feature name.
 	 */
 	public Map< String, String > getTrackFeatureNames()
@@ -363,7 +363,7 @@ public class FeatureModel
 	/**
 	 * Returns the dimension mapping of the track features that are dealt with
 	 * in this model.
-	 * 
+	 *
 	 * @return the feature dimension.
 	 */
 	public Map< String, Dimension > getTrackFeatureDimensions()
@@ -410,7 +410,7 @@ public class FeatureModel
 	/**
 	 * Remove the value of the designated feature for the track with the
 	 * specified ID.
-	 * 
+	 *
 	 * @param trackID
 	 *            the track ID
 	 * @param feature
@@ -604,7 +604,7 @@ public class FeatureModel
 
 	/**
 	 * Echoes the full content of this {@link FeatureModel}.
-	 * 
+	 *
 	 * @return a String representation of the full content of this model.
 	 */
 	public String echo()

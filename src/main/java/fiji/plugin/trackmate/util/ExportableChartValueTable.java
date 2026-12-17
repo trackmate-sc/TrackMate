@@ -45,12 +45,13 @@ import javax.swing.JToggleButton;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import org.jfree.chart.renderer.xy.XYItemRenderer;
+import org.scijava.ui.config.utils.FileChooser;
+import org.scijava.ui.config.utils.FileChooser.DialogType;
+import org.scijava.ui.config.utils.FileChooser.SelectionMode;
 
 import fiji.plugin.trackmate.features.ModelDataset;
 import fiji.plugin.trackmate.features.ModelDataset.DataItem;
 import fiji.plugin.trackmate.gui.Icons;
-import fiji.plugin.trackmate.util.FileChooser.DialogType;
-import fiji.plugin.trackmate.util.FileChooser.SelectionMode;
 import fiji.plugin.trackmate.visualization.FeatureColorGenerator;
 import fiji.plugin.trackmate.visualization.table.TablePanel;
 

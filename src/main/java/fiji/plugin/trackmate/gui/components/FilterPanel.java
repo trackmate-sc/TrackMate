@@ -311,7 +311,7 @@ public class FilterPanel extends javax.swing.JPanel
 	 * will be notified when a change happens to the threshold displayed by this
 	 * panel, whether due to the slider being move, the auto-threshold button
 	 * being pressed, or the combo-box selection being changed.
-	 *
+	 * 
 	 * @param listener
 	 *            the listener to add.
 	 */

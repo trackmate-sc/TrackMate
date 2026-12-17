@@ -40,8 +40,8 @@ import com.mxgraph.swing.mxGraphOutline;
 import com.mxgraph.swing.handler.mxRubberband;
 
 import fiji.plugin.trackmate.Logger;
+import fiji.plugin.trackmate.gui.GuiModel;
 import fiji.plugin.trackmate.gui.displaysettings.DisplaySettings;
-import fiji.plugin.trackmate.util.TrackNavigator;
 
 public class TrackSchemeFrame extends JFrame
 {
@@ -101,7 +101,8 @@ public class TrackSchemeFrame extends JFrame
 		graphComponent = createGraphComponent();
 
 		// Add the info pane
-		infoPane = new InfoPane( trackScheme.getModel(), trackScheme.getSelectionModel() );
+		final GuiModel guiModel = trackScheme.getGuiModel();
+		infoPane = new InfoPane( guiModel.getModel(), guiModel.getSelectionModel() );
 
 		// Add the graph outline
 		final mxGraphOutline graphOutline = new mxGraphOutline( graphComponent );
@@ -113,10 +114,6 @@ public class TrackSchemeFrame extends JFrame
 		final JSplitPane splitPane = new JSplitPane( JSplitPane.HORIZONTAL_SPLIT, inner, graphComponent );
 		splitPane.setDividerLocation( 170 );
 		getContentPane().add( splitPane, BorderLayout.CENTER );
-
-		final TrackSchemeKeyboardHandler keyboardHandler = new TrackSchemeKeyboardHandler( graphComponent, new TrackNavigator( trackScheme.getModel(), trackScheme.getSelectionModel() ) );
-		keyboardHandler.installKeyboardActions( graphComponent );
-		keyboardHandler.installKeyboardActions( infoPane );
 	}
 
 	/*
