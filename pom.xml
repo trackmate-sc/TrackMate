@@ -415,6 +415,34 @@
 		</dependency>
 	</dependencies>
 
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>single-cpu-analyzers</id>
+						<phase>test</phase>
+						<goals>
+							<goal>test</goal>
+						</goals>
+						<configuration>
+							<includes>
+								<include>**/AnalyzerWorkerCountTest.java</include>
+							</includes>
+							<!-- Retain the parent JVM arguments in this dedicated one-CPU fork. -->
+							<argLine>@{argLine} -Xms512m -Xmx512m -Dapple.awt.UIElement=true ${scijava.jvm.args} ${scijava.surefire.args} -XX:ActiveProcessorCount=1</argLine>
+							<systemPropertyVariables>
+								<trackmate.test.singleCpu>true</trackmate.test.singleCpu>
+							</systemPropertyVariables>
+							<reportNameSuffix>single-cpu</reportNameSuffix>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+
 	<repositories>
 		<repository>
 			<id>scijava.public</id>
